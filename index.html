@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coach book</title>
-<meta name="claude:search" content="A private workout book for a personal trainer. The coach keeps his clients, logs each workout from a library of gym machines and exercises, tracks body weight before and after with progress bars, and plans sessions on a calendar. Works like a gym training log or client tracker on a phone.">
+<meta name="claude:search" content="A private workout book for a personal trainer. The coach keeps his clients, logs workouts from a library of about 250 gym machines and exercises or from templates, tracks weight, body measurements and personal records, and plans sessions on a calendar. Includes a rest timer, one-rep max and plate calculators. Dark panels with an orange accent, like a gym training log or client tracker app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -31,7 +31,7 @@ header.top b span{color:var(--brand)}
 header.top small{margin-inline-start:auto;color:var(--mute);font-size:14px;font-weight:600}
 #banner{max-width:760px;margin:10px auto 0;padding:10px 14px;border-radius:10px;background:var(--soft);color:var(--warn);font-size:14px}
 </style>
-<header class="top"><div><b><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff4a1c"/><path d="M7 12v8M10 10v12M22 10v12M25 12v8M10 16h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>Coach<span>book</span></b><small id="todayLbl"></small></div></header>
+<header class="top"><div><b><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff4a1c"/><path d="M7 12v8M10 10v12M22 10v12M25 12v8M10 16h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>Coach<span>book</span></b><small id="todayLbl"></small><span id="sync" class="sync" hidden></span></div></header>
 <div id="banner" hidden></div>
 
 <style>
@@ -244,6 +244,51 @@ button.exi{width:100%;text-align:start;background:none;border:0;border-top:1px s
 .pl.p25{height:96px;background:#d22}.pl.p20{height:90px;background:#2f6bff}.pl.p15{height:80px;background:#e3b400;color:#111}.pl.p10{height:68px;background:#14a35d}.pl.p5{height:54px;background:#eee;color:#111}.pl.p2_5{height:44px;background:#333}.pl.p1_25{height:36px;width:24px;background:#888}
 @media(max-width:380px){.mini{grid-template-columns:repeat(2,minmax(0,1fr))}.ptab{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<style>
+/* ---------- design polish ---------- */
+:root{--shadow:light-dark(0 1px 2px rgba(17,18,22,.05),0 1px 2px rgba(0,0,0,.4));--lift:light-dark(0 10px 30px -14px rgba(17,18,22,.28),0 10px 30px -14px rgba(0,0,0,.7))}
+header.top{position:sticky;top:0;z-index:8;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+header.top small{font-size:13px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.sync.on::before{background:var(--ok)}
+main{padding-top:18px}
+.hero{border-radius:28px;box-shadow:var(--lift)}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,transparent 55%,rgba(255,74,28,.10));pointer-events:none}
+.hero .hi{font-size:15px;font-weight:600;color:var(--brand2);margin:0 0 2px}
+.stat{backdrop-filter:blur(6px)}
+.up{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff;width:100%;text-align:start}
+.up .t{font-family:var(--disp);font-size:30px;font-weight:800;line-height:1;color:var(--brand2)}
+.up b{display:block;font-size:16px}.up span{font-size:13px;color:#b5b7c0}
+.up .go{margin-inline-start:auto;font-size:13px;font-weight:700;background:var(--brand);border-radius:99px;padding:7px 12px;white-space:nowrap}
+h2{display:flex;align-items:center;gap:8px}
+h2 .n{font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:var(--mute);background:var(--soft);border-radius:99px;padding:2px 9px}
+.card,.srow,.ccard,.calw,.exg,.mini div,.exc{box-shadow:var(--shadow)}
+.srow,.ccard,.btn,.pk,.day,.chips button,button.exi,nav.tabs button{transition:transform .12s ease,box-shadow .2s ease,background-color .2s ease}
+.srow:active,.ccard:active,.btn:active,.pk:active,.day:active,button.exi:active{transform:scale(.98)}
+@media(hover:hover){.srow:hover,.ccard:hover{box-shadow:var(--lift)}.btn:hover{filter:brightness(1.04)}}
+.srow.done .t{background:color-mix(in srgb,var(--ok) 14%,var(--soft))}
+.srow.plan .t{background:color-mix(in srgb,var(--brand) 12%,var(--soft))}
+.srow.late .t{background:color-mix(in srgb,var(--warn) 18%,var(--soft))}
+.pill.done::before{content:"✓ "}
+.ccard .bar{height:8px}
+.ccard .h em{background:color-mix(in srgb,var(--brand) 12%,var(--soft));color:light-dark(#b8310f,#ff9a73)}
+.empty{text-align:center;padding:22px 18px}
+.layer{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .18s ease}
+.panel{box-shadow:0 -20px 50px -20px rgba(0,0,0,.45);animation:rise .24s cubic-bezier(.2,.9,.3,1)}
+.panel::before{content:"";display:block;width:42px;height:5px;border-radius:99px;background:var(--line);margin:-8px auto 10px}
+@media(min-width:700px){.panel::before{display:none}}
+#toast{animation:tin .2s ease;box-shadow:var(--lift)}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+@keyframes tin{from{transform:translate(-50%,16px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+nav.tabs div{border:1px solid rgba(255,255,255,.08)}
+nav.tabs button[aria-current=page]{box-shadow:0 6px 16px -6px rgba(255,74,28,.9)}
+@media(min-width:900px){main,header.top div,#banner{max-width:1040px}
+ #clist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#clist .link{grid-column:1/-1}
+ main[data-v=today] .list,main[data-v=client] .list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #elist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}}
+</style>
 <div id="sheet" class="layer" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetT"></div></div>
 <div id="pick" class="layer" hidden><div class="panel" role="dialog" aria-modal="true" aria-label="Choose exercises"></div></div>
 <div id="ask" class="layer" hidden><div class="panel" role="alertdialog" aria-modal="true"></div></div>
@@ -317,44 +362,52 @@ const ago=s=>{const d=Math.round((parse(today())-parse(s))/864e5);return d===0?'
 /* templates and measures were added later: old data without them simply starts with empty lists */
 const COLS=['clients','sessions','weights','exercises','templates','measures'];
 const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[]};
-let db=null,mode='loading',loaded=false;
+let db=null,mode='loading',loaded=false,base='';
 const LS='coachbook-v1';
+/* online: each signed-in person's records live in their own private area of the database */
+const path=(col,id)=>base+col+(id?'/'+id:'');
+function syncChip(){const e=$('#sync');if(!e)return;e.hidden=!loaded;e.className='sync'+(mode==='db'?' on':'');e.textContent=mode==='db'?'Saved online':'On this device';e.title=mode==='db'?'Everything is saved in your private online database':'Saved in this browser only. Download a backup often.'}
 function useLocal(msg){
   mode='local';
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   try{const s=JSON.parse(localStorage.getItem(LS)||'{}');COLS.forEach(c=>D[c]=Array.isArray(s[c])?s[c]:[])}catch(e){}
   banner(msg||'Saving online is off in this view, so changes stay on this device only. Open the app from claude.ai while signed in to keep everything safe.');
-  loaded=true;refresh();
+  loaded=true;syncChip();refresh();
 }
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){toast('Could not save on this device')}}
 function banner(t){const b=$('#banner');b.textContent=t||'';b.hidden=!t}
 async function boot(){
   if(!window.claude||!window.claude.use){useLocal(' ');banner('');return}
   const slow=setTimeout(()=>{if(!loaded)banner('Still connecting to your data…')},10000);
-  try{db=await window.claude.use('db')}catch(e){db=null}
-  if(!db){clearTimeout(slow);useLocal();return}
+  let me=null;
+  try{[db,me]=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){db=null}
+  let id=null;try{id=me&&await me.id()}catch(e){}
+  if(!db||!id){clearTimeout(slow);useLocal('Sign in to claude.ai to save online. For now, changes stay on this device only.');return}
+  base='data/users/'+id+'/lists/';
   mode='db';
   const wait=new Set(COLS);
-  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
+  const ready=c=>{wait.delete(c);if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');syncChip();afterLoad()}};
+  COLS.forEach(c=>db.collection(path(c)).onSnapshot(snap=>{
     D[c]=snap.docs.map(d=>({...d.data(),id:d.id}));
-    if(!snap.metadata||snap.metadata.fromCache===false||wait.has(c)){wait.delete(c)}
-    if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');afterLoad()}
+    ready(c);
     if(loaded)refresh();
-  },err=>{console.error(err);banner('Could not reach your data. Check the connection; nothing is lost.')}));
+  },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')}));
 }
 async function put(col,obj){
   if(!obj.id)obj.id=uid();
   const clean=JSON.parse(JSON.stringify(obj));
   try{
-    if(mode==='db'){const{id,...rest}=clean;await db.doc(col+'/'+id).set({...rest,id})}
-    else{const a=D[col],i=a.findIndex(x=>x.id===clean.id);i<0?a.push(clean):a[i]=clean;saveLocal();refresh()}
+    if(mode==='db'){const{id,...rest}=clean;await db.doc(path(col,id)).set({...rest,id})}
+    /* show the change at once; online, the database's own update follows */
+    const a=D[col],i=a.findIndex(x=>x.id===clean.id);i<0?a.push(clean):a[i]=clean;
+    if(mode!=='db')saveLocal();refresh();
     return true;
   }catch(e){console.error(e);toast('Could not save. Try again.');return false}
 }
 async function del(col,id){
   try{
-    if(mode==='db')await db.doc(col+'/'+id).delete();
-    else{D[col]=D[col].filter(x=>x.id!==id);saveLocal();refresh()}
+    if(mode==='db')await db.doc(path(col,id)).delete();
+    D[col]=D[col].filter(x=>x.id!==id);if(mode!=='db')saveLocal();refresh();
   }catch(e){console.error(e);toast('Could not delete. Try again.')}
 }
 
@@ -437,7 +490,8 @@ function render(){
 function sRow(s,showDate){
   const n=(s.ex||[]).length;
   const sum=n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):(s.notes||'No exercises yet');
-  return `<button class="srow" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${s.status==='done'?'done':'plan'}">${s.status==='done'?'Done':'Planned'}</span></button>`;
+  const st=s.status==='done'?'done':s.date<today()?'late':'plan';
+  return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${s.status==='done'?'done':'plan'}">${s.status==='done'?'Done':st==='late'?'Not done':'Planned'}</span></button>`;
 }
 function vToday(){
   const t=today();
@@ -447,33 +501,37 @@ function vToday(){
   const wkStart=addDays(t,-((parse(t).getDay()+6)%7));
   const wk=D.sessions.filter(s=>s.status==='done'&&s.date>=wkStart&&s.date<=t).length;
   const recent=D.sessions.filter(s=>s.status==='done'&&s.date<t).sort(byDate).reverse().slice(0,5);
-  let h=`<section class="hero">${PLATE}<h1>${esc(parse(t).toLocaleDateString(undefined,{weekday:'long'}))}</h1><p>${esc(parse(t).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}</p>
-  <div class="stats"><div class="stat"><b>${tod.length}</b><span>sessions today</span></div><div class="stat"><b>${wk}</b><span>workouts this week</span></div><div class="stat"><b>${active.length}</b><span>active clients</span></div></div></section>`;
+  const hr=new Date().getHours(),hi=hr<12?'Good morning, coach':hr<18?'Good afternoon, coach':'Good evening, coach';
+  const nowT=pad(new Date().getHours())+':'+pad(new Date().getMinutes());
+  const up=tod.find(s=>s.status!=='done'&&(!s.time||s.time>=nowT))||next.find(s=>s.status!=='done');
+  let h=`<section class="hero">${PLATE}<p class="hi">${hi}</p><h1>${esc(parse(t).toLocaleDateString(undefined,{weekday:'long'}))}</h1><p>${esc(parse(t).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}</p>
+  <div class="stats"><div class="stat"><b>${tod.length}</b><span>sessions today</span></div><div class="stat"><b>${wk}</b><span>workouts this week</span></div><div class="stat"><b>${active.length}</b><span>active clients</span></div></div>
+  ${up?`<button class="up" data-a="open-s" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">Open</span></button>`:''}</section>`;
   if(!D.clients.length)return h+`<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Welcome</h2><p>Start by adding your first client. Then you can log their workouts, track their weight and put their sessions in your calendar.</p><button class="btn main big" data-a="new-c">Add your first client</button></div>`+backupCard();
   h+=`<div class="row"><button class="btn main big" data-a="log">Log a workout</button><button class="btn big" data-a="plan">Plan a session</button></div>`;
   if(backupDue())h+=`<button class="nudge" data-a="bk-dl"><b>Back up your data</b><span>${lastBackup()?'Last backup '+esc(ago(lastBackup())):'No backup yet'}. Tap to download one now.</span></button>`;
-  h+=`<h2>Today</h2>`+(tod.length?`<div class="list">${tod.map(s=>sRow(s)).join('')}</div>`:'<p class="empty">Nothing in the calendar today.</p>');
+  h+=`<h2>Today${tod.length?` <span class="n">${tod.length}</span>`:''}</h2>`+(tod.length?`<div class="list">${tod.map(s=>sRow(s)).join('')}</div>`:'<p class="empty">Nothing in the calendar today.</p>');
   const missed=D.sessions.filter(s=>s.status!=='done'&&s.date<t&&s.date>=addDays(t,-30)).sort(byDate).reverse();
-  if(missed.length)h+=`<h2>Not marked done</h2><p class="sub">Planned sessions from the past. Open one to log it or delete it.</p><div class="list">${missed.slice(0,6).map(s=>sRow(s,1)).join('')}</div>`;
-  h+=`<h2>Next 7 days</h2>`+(next.length?`<div class="list">${next.slice(0,10).map(s=>sRow(s,1)).join('')}</div>`:'<p class="empty">No sessions planned this week. Use Plan a session or the Calendar tab.</p>');
+  if(missed.length)h+=`<h2>Not marked done <span class="n">${missed.length}</span></h2><p class="sub">Planned sessions from the past. Open one to log it or delete it.</p><div class="list">${missed.slice(0,6).map(s=>sRow(s,1)).join('')}</div>`;
+  h+=`<h2>Next 7 days${next.length?` <span class="n">${next.length}</span>`:''}</h2>`+(next.length?`<div class="list">${next.slice(0,10).map(s=>sRow(s,1)).join('')}</div>`:'<p class="empty">No sessions planned this week. Use Plan a session or the Calendar tab.</p>');
   const idle=active.map(c=>({c,l:lastDone(c.id)})).filter(x=>!x.l||x.l.date<=addDays(t,-14)).sort((a,b)=>(a.l?.date||'').localeCompare(b.l?.date||''));
-  if(idle.length)h+=`<h2>Needs attention</h2><p class="sub">Active clients with no workout in the last 2 weeks.</p><div class="list">${idle.slice(0,8).map(({c,l})=>`<button class="srow" data-a="open-c" data-id="${esc(c.id)}">${avatar(c.name)}<span class="w"><b>${esc(c.name)}</b><span>${l?'Last trained '+esc(ago(l.date)):'No workouts yet'}</span></span><span class="pill plan">Check in</span></button>`).join('')}</div>`;
+  if(idle.length)h+=`<h2>Needs attention <span class="n">${idle.length}</span></h2><p class="sub">Active clients with no workout in the last 2 weeks.</p><div class="list">${idle.slice(0,8).map(({c,l})=>`<button class="srow" data-a="open-c" data-id="${esc(c.id)}">${avatar(c.name)}<span class="w"><b>${esc(c.name)}</b><span>${l?'Last trained '+esc(ago(l.date)):'No workouts yet'}</span></span><span class="pill plan">Check in</span></button>`).join('')}</div>`;
   if(recent.length)h+=`<h2>Recently trained</h2><div class="list">${recent.map(s=>sRow(s,1)).join('')}</div>`;
   return h+backupCard();
 }
 function lastBackup(){try{return localStorage.getItem(LS+'-bk')}catch(e){return null}}
-function backupDue(){if(mode!=='local'||!D.clients.length)return false;const l=lastBackup();return!l||l<=addDays(today(),-7)}
+function backupDue(){if(mode!=='local'||!D.clients.length)return false;/* online data needs no reminder */const l=lastBackup();return!l||l<=addDays(today(),-7)}
 function backupCard(){
-  if(mode!=='local')return'';
   const last=lastBackup();
-  return `<h2 id="backup">Backup</h2><div class="card${backupDue()?' due':''}"><p style="margin-top:0">Everything is saved in this browser. Download a backup every week and keep it safe. To move to a new phone or computer, open the app there and restore the file.</p>
+  return `<h2 id="backup">Backup</h2><div class="card${backupDue()?' due':''}"><p style="margin-top:0">${mode==='db'?'Everything is saved in your private online database, so it is on every phone or computer where you sign in. You can still download a copy, or restore a backup file from an older version of the app.':'Everything is saved in this browser. Download a backup every week and keep it safe. To move to a new phone or computer, open the app there and restore the file.'}</p>
   <p class="pct" style="margin:-4px 0 12px">${last?'Last backup: '+esc(niceY(last))+(backupDue()?' · time for a new one':''):'No backup yet'}</p>
   <div class="row"><button class="btn main" data-a="bk-dl">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input id="bk-in" type="file" accept=".json,application/json" hidden></label></div></div>`;
 }
-function downloadBackup(){
-  const blob=new Blob([JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},null,1)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='coach-book-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+async function downloadBackup(){
+  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},null,1),name='coach-book-backup-'+today()+'.json';
+  const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
+  if(dl){try{await dl.save({filename:name,data:new Blob([text],{type:'application/json'})})}catch(e){toast('Backup not saved');return}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
   try{localStorage.setItem(LS+'-bk',today())}catch(e){}
   render();toast('Backup downloaded');
 }
@@ -482,8 +540,14 @@ async function restoreBackup(file){
     const j=JSON.parse(await file.text()),d=j&&j.data;
     if(!d||!Array.isArray(d.clients))throw 0;
     if(!(await ask('Replace everything in the app with this backup ('+d.clients.length+' clients)?','Restore')))return;
-    COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:[]);saveLocal();refresh();toast('Backup restored');
-  }catch(e){toast('That file is not a Coach book backup')}
+    if(mode==='db'){
+      /* write every record of the backup, then remove online records that are not in it */
+      const keep={};let n=0,total=COLS.reduce((t,c)=>t+(Array.isArray(d[c])?d[c].length:0),0);
+      for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[])){if(!r||!r.id)continue;keep[c].add(r.id);if(!(await put(c,r)))throw 1;if(++n%10===0)toast('Restoring… '+n+' of '+total)}}
+      for(const c of COLS)for(const r of D[c].slice())if(!keep[c].has(r.id))await del(c,r.id);
+    }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:[]);saveLocal();refresh()}
+    toast('Backup restored');
+  }catch(e){toast(e===1?'Restore stopped. Try again.':'That file is not a Coach book backup')}
 }
 function vClients(m){
   if(m.dataset.v!=='clients'){
@@ -741,8 +805,10 @@ let tt;
 function toast(t,ms){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,ms||2200)}
 /* ---------- rest timer ---------- */
 let rest={end:0,iv:null};
-function beep(){try{const A=window.AudioContext||window.webkitAudioContext,a=new A();[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)});setTimeout(()=>a.close(),1500)}catch(e){}}
-function startRest(sec){rest.end=Date.now()+sec*1000;clearInterval(rest.iv);rest.iv=setInterval(tickRest,250);tickRest()}
+let actx=null;
+function unlockAudio(){try{if(!actx){const A=window.AudioContext||window.webkitAudioContext;actx=new A()}actx.resume&&actx.resume()}catch(e){}}
+function beep(){try{const a=actx;if(!a)return;[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)})}catch(e){}}
+function startRest(sec){unlockAudio();rest.end=Date.now()+sec*1000;clearInterval(rest.iv);rest.iv=setInterval(tickRest,250);tickRest()}
 function stopRest(){clearInterval(rest.iv);rest.iv=null;$('#timer').hidden=true}
 function tickRest(){
   const left=Math.ceil((rest.end-Date.now())/1000),el=$('#timer');el.hidden=false;
@@ -858,7 +924,7 @@ async function saveSession(){
   const prs=d.status==='done'?ex.map(e=>{const old=bestFor(d.clientId,e.n,d.id);const now=Math.max(-1,...e.sets.map(s=>num(s.w)??-1));return old!=null&&now>old?e.n+' '+fmt(now)+' kg':null}).filter(Boolean):[];
   let ok=await put('sessions',{...base,id:d.id||uid()});
   for(let i=1;i<n&&ok;i++)ok=await put('sessions',{...base,id:uid(),date:addDays(d.date,7*i)});
-  if(ok){closeLayer('sheet');if(prs.length)toast('🏆 New record'+(prs.length>1?'s':'')+': '+prs.join(', '),4500);else toast(n>1?n+' sessions added':d.status==='done'?'Workout saved':'Session saved')}
+  if(ok){closeLayer('sheet');if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?n+' sessions added':d.status==='done'?'Workout saved':'Session saved')}
 }
 async function deleteSession(){
   const d=draft,later=d.series?D.sessions.filter(s=>s.series===d.series&&s.id!==d.id&&s.date>d.date&&s.status!=='done'):[];

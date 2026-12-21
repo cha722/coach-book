@@ -20,7 +20,10 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 
 ## Where the data is saved
 
-Everything is saved in the browser on the device you use. Use **Download backup** on the Today screen every week, and **Restore backup** to move to a new phone or computer.
+- **Online (Claude link):** when the app is opened from its claude.ai link while signed in, everything is saved in a private online database. It is the same on every phone or computer where you sign in, and nobody else can see it. The top bar shows "Saved online".
+- **On this device (GitHub Pages or a downloaded file):** everything is saved in the browser. The top bar shows "On this device". Use **Download backup** on the Today screen every week.
+
+To move from the device version to the online one, tap **Download backup** in the device version, then **Restore backup** in the online version.
 
 ## Open it
 
