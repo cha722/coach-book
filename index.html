@@ -248,8 +248,9 @@ button.exi{width:100%;text-align:start;background:none;border:0;border-top:1px s
 /* ---------- design polish ---------- */
 :root{--shadow:light-dark(0 1px 2px rgba(17,18,22,.05),0 1px 2px rgba(0,0,0,.4));--lift:light-dark(0 10px 30px -14px rgba(17,18,22,.28),0 10px 30px -14px rgba(0,0,0,.7))}
 header.top{position:sticky;top:0;z-index:8;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-header.top small{font-size:13px}
+header.top small{font-size:13px;white-space:nowrap}
 .sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.sync[hidden]{display:none}
 .sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .sync.on::before{background:var(--ok)}
 main{padding-top:18px}
@@ -284,6 +285,11 @@ h2 .n{font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:var(--m
 @keyframes fade{from{opacity:0}}
 nav.tabs div{border:1px solid rgba(255,255,255,.08)}
 nav.tabs button[aria-current=page]{box-shadow:0 6px 16px -6px rgba(255,74,28,.9)}
+body.auth nav.tabs{display:none}
+.login h1{font-size:clamp(40px,10vw,56px)}.login p{max-width:34ch}
+.aerr{margin:-2px 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand) 12%,var(--panel));color:light-dark(#b8310f,#ff9a73);font-size:14px;font-weight:600}
+.aerr[hidden]{display:none}
+.acct{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(min-width:900px){main,header.top div,#banner{max-width:1040px}
  #clist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#clist .link{grid-column:1/-1}
  main[data-v=today] .list,main[data-v=client] .list{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -364,9 +370,25 @@ const COLS=['clients','sessions','weights','exercises','templates','measures'];
 const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[]};
 let db=null,mode='loading',loaded=false,base='';
 const LS='coachbook-v1';
+/* ---------- Firebase: the online database ----------
+   Paste the "firebaseConfig" values of your Firebase web app here (see FIREBASE-SETUP.md).
+   These values are not secret: the security rules keep each account's data private.
+   Leave apiKey empty and the app saves on this device only. */
+const FIREBASE={
+  apiKey:'',
+  authDomain:'',
+  projectId:'',
+  storageBucket:'',
+  messagingSenderId:'',
+  appId:''
+};
+const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+let fb=null,fbUser=null,fbUnsub=[],authMode='in';
+const online=()=>mode==='db'||mode==='fb';
 /* online: each signed-in person's records live in their own private area of the database */
 const path=(col,id)=>base+col+(id?'/'+id:'');
-function syncChip(){const e=$('#sync');if(!e)return;e.hidden=!loaded;e.className='sync'+(mode==='db'?' on':'');e.textContent=mode==='db'?'Saved online':'On this device';e.title=mode==='db'?'Everything is saved in your private online database':'Saved in this browser only. Download a backup often.'}
+function syncChip(){const e=$('#sync');if(!e)return;e.hidden=!loaded||(mode==='fb'&&!fbUser);const off=mode==='fb'&&!navigator.onLine;e.className='sync'+(online()&&!off?' on':'');e.textContent=off?'Offline · will sync':online()?'Saved online':'On this device';e.title=off?'No internet. Changes are kept and sent when the connection is back.':online()?'Everything is saved in your private online database':'Saved in this browser only. Download a backup often.'}
+addEventListener('online',syncChip);addEventListener('offline',syncChip);
 function useLocal(msg){
   mode='local';
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
@@ -376,7 +398,67 @@ function useLocal(msg){
 }
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){toast('Could not save on this device')}}
 function banner(t){const b=$('#banner');b.textContent=t||'';b.hidden=!t}
+const loadJs=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+async function bootFirebase(){
+  await loadJs(FB_SDK+'firebase-app-compat.js');
+  await Promise.all([loadJs(FB_SDK+'firebase-auth-compat.js'),loadJs(FB_SDK+'firebase-firestore-compat.js')]);
+  firebase.initializeApp(FIREBASE);
+  const auth=firebase.auth(),fs=firebase.firestore();
+  /* a "demo-" project talks to the local Firebase emulators (used for testing) */
+  if(FIREBASE.projectId.startsWith('demo-')){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080)}
+  /* keep working without internet in the gym: changes are stored and sent later */
+  else try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
+  fb={auth,fs};mode='fb';
+  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbUser=u;loaded=false;COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
+}
+function listenFirebase(u){
+  const wait=new Set(COLS);render();
+  const slow=setTimeout(()=>{if(!loaded)banner('Still connecting to your data…')},10000);
+  const ready=c=>{wait.delete(c);if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');syncChip();if(S.view==='login')S.view='today';refresh();afterLoad();offerMove()}};
+  COLS.forEach(c=>fbUnsub.push(fb.fs.collection('users/'+u.uid+'/'+c).onSnapshot(snap=>{
+    D[c]=snap.docs.map(d=>({...d.data(),id:d.id}));ready(c);if(loaded)refresh();
+  },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')})));
+}
+const fbDoc=(col,id)=>fb.fs.doc('users/'+fbUser.uid+'/'+col+'/'+id);
+/* first sign-in on a phone that already has clients saved on it: offer to move them online */
+async function offerMove(){
+  let s=null;try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+  const flag=LS+'-moved-'+fbUser.uid;
+  if(!s||!Array.isArray(s.clients)||!s.clients.length)return;
+  try{if(localStorage.getItem(flag))return}catch(e){}
+  const have=new Set(D.clients.map(c=>c.id)),n=s.clients.filter(c=>!have.has(c.id)).length;
+  if(!n)return;
+  const yes=await ask(n+' client'+(n>1?'s are':' is')+' saved on this device. Move '+(n>1?'them':'it')+' into your online account, with all workouts and weights?','Move online');
+  try{localStorage.setItem(flag,today())}catch(e){}
+  if(!yes)return;
+  let k=0;for(const c of COLS)for(const r of(Array.isArray(s[c])?s[c]:[]))if(r&&r.id&&!D[c].some(x=>x.id===r.id)){await put(c,r);k++}
+  toast(k+' records moved online');
+}
+const AUTH_ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
+function vLogin(m){
+  m.dataset.v='login';
+  const up=authMode==='up';
+  m.innerHTML=`<section class="hero login">${PLATE}<h1>${up?'Create account':'Sign in'}</h1><p>${up?'One account for the coach. Clients, workouts and progress are saved online and appear on every phone or computer he signs in on.':'Your clients, workouts and progress, on every phone or computer.'}</p></section>
+  <form id="af" class="card" style="margin-top:14px" novalidate>
+  <label class="f">Email<input id="a_email" type="email" autocomplete="email" inputmode="email" required autofocus></label>
+  <label class="f">Password<input id="a_pass" type="password" autocomplete="${up?'new-password':'current-password'}" required minlength="6"${up?' placeholder="At least 6 characters"':''}></label>
+  <p id="a_err" class="aerr" role="alert" hidden></p>
+  <button class="btn main big" type="submit" style="width:100%">${up?'Create account':'Sign in'}</button>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><button type="button" class="link" data-a="auth-mode">${up?'I already have an account':'Create account'}</button>${up?'':'<button type="button" class="link" data-a="auth-reset">Forgot password?</button>'}</div></form>`;
+}
+async function doAuth(){
+  const em=$('#a_email').value.trim(),pw=$('#a_pass').value,err=$('#a_err'),btn=$('#af button[type=submit]');
+  err.hidden=true;btn.disabled=true;
+  try{authMode==='up'?await fb.auth.createUserWithEmailAndPassword(em,pw):await fb.auth.signInWithEmailAndPassword(em,pw)}
+  catch(e){err.textContent=AUTH_ERR[e.code]||'Could not sign in. Try again.';err.hidden=false;btn.disabled=false}
+}
+async function resetPass(){
+  const em=$('#a_email').value.trim(),err=$('#a_err');
+  if(!em){err.textContent='Type your email first, then tap Forgot password.';err.hidden=false;return}
+  try{await fb.auth.sendPasswordResetEmail(em);toast('Email sent. Open it to choose a new password.',4000)}catch(e){err.textContent=AUTH_ERR[e.code]||'Could not send the email. Try again.';err.hidden=false}
+}
 async function boot(){
+  if(FIREBASE.apiKey&&FIREBASE.projectId){try{await bootFirebase();return}catch(e){console.error('Firebase not available',e);mode='loading'}}
   if(!window.claude||!window.claude.use){useLocal(' ');banner('');return}
   const slow=setTimeout(()=>{if(!loaded)banner('Still connecting to your data…')},10000);
   let me=null;
@@ -398,16 +480,19 @@ async function put(col,obj){
   const clean=JSON.parse(JSON.stringify(obj));
   try{
     if(mode==='db'){const{id,...rest}=clean;await db.doc(path(col,id)).set({...rest,id})}
+    /* Firebase confirms later (or when back online), so don't wait for it */
+    else if(mode==='fb')fbDoc(col,clean.id).set(clean).catch(e=>{console.error(e);toast('Could not save online. Try again.')});
     /* show the change at once; online, the database's own update follows */
     const a=D[col],i=a.findIndex(x=>x.id===clean.id);i<0?a.push(clean):a[i]=clean;
-    if(mode!=='db')saveLocal();refresh();
+    if(mode==='local')saveLocal();refresh();
     return true;
   }catch(e){console.error(e);toast('Could not save. Try again.');return false}
 }
 async function del(col,id){
   try{
     if(mode==='db')await db.doc(path(col,id)).delete();
-    D[col]=D[col].filter(x=>x.id!==id);if(mode!=='db')saveLocal();refresh();
+    else if(mode==='fb')fbDoc(col,id).delete().catch(e=>{console.error(e);toast('Could not delete online. Try again.')});
+    D[col]=D[col].filter(x=>x.id!==id);if(mode==='local')saveLocal();refresh();
   }catch(e){console.error(e);toast('Could not delete. Try again.')}
 }
 
@@ -478,6 +563,8 @@ function render(){
   const v=S.view==='client'?'clients':S.view;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
   const m=$('#main');
+  const login=mode==='fb'&&!fbUser;document.body.classList.toggle('auth',login);
+  if(login){syncChip();if(m.dataset.v!=='login')vLogin(m);return}
   if(!loaded){m.innerHTML='<p class="empty">Loading your clients…</p>';m.dataset.v='';return}
   if(S.view==='clients')return vClients(m);
   if(S.view==='exercises')return vEx(m);
@@ -523,9 +610,10 @@ function lastBackup(){try{return localStorage.getItem(LS+'-bk')}catch(e){return 
 function backupDue(){if(mode!=='local'||!D.clients.length)return false;/* online data needs no reminder */const l=lastBackup();return!l||l<=addDays(today(),-7)}
 function backupCard(){
   const last=lastBackup();
-  return `<h2 id="backup">Backup</h2><div class="card${backupDue()?' due':''}"><p style="margin-top:0">${mode==='db'?'Everything is saved in your private online database, so it is on every phone or computer where you sign in. You can still download a copy, or restore a backup file from an older version of the app.':'Everything is saved in this browser. Download a backup every week and keep it safe. To move to a new phone or computer, open the app there and restore the file.'}</p>
+  return `<h2 id="backup">Backup</h2><div class="card${backupDue()?' due':''}"><p style="margin-top:0">${online()?'Everything is saved in your private online database, so it is on every phone or computer where you sign in. You can still download a copy, or restore a backup file from an older version of the app.':'Everything is saved in this browser. Download a backup every week and keep it safe. To move to a new phone or computer, open the app there and restore the file.'}</p>
   <p class="pct" style="margin:-4px 0 12px">${last?'Last backup: '+esc(niceY(last))+(backupDue()?' · time for a new one':''):'No backup yet'}</p>
-  <div class="row"><button class="btn main" data-a="bk-dl">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input id="bk-in" type="file" accept=".json,application/json" hidden></label></div></div>`;
+  <div class="row"><button class="btn main" data-a="bk-dl">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input id="bk-in" type="file" accept=".json,application/json" hidden></label></div></div>
+  ${mode==='fb'&&fbUser?`<h2>Account</h2><div class="card acct"><span>Signed in as <b>${esc(fbUser.email||'')}</b></span><button class="btn small" data-a="sign-out">Sign out</button></div>`:''}`;
 }
 async function downloadBackup(){
   const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},null,1),name='coach-book-backup-'+today()+'.json';
@@ -540,7 +628,7 @@ async function restoreBackup(file){
     const j=JSON.parse(await file.text()),d=j&&j.data;
     if(!d||!Array.isArray(d.clients))throw 0;
     if(!(await ask('Replace everything in the app with this backup ('+d.clients.length+' clients)?','Restore')))return;
-    if(mode==='db'){
+    if(online()){
       /* write every record of the backup, then remove online records that are not in it */
       const keep={};let n=0,total=COLS.reduce((t,c)=>t+(Array.isArray(d[c])?d[c].length:0),0);
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[])){if(!r||!r.id)continue;keep[c].add(r.id);if(!(await put(c,r)))throw 1;if(++n%10===0)toast('Restoring… '+n+' of '+total)}}
@@ -1030,6 +1118,9 @@ document.addEventListener('click',async ev=>{
     case'rest':startRest(+b.dataset.s);break;
     case'rest-add':rest.end=Math.max(rest.end,Date.now())+30000;if(!rest.iv)rest.iv=setInterval(tickRest,250);tickRest();break;
     case'rest-stop':stopRest();break;
+    case'auth-mode':authMode=authMode==='up'?'in':'up';vLogin($('#main'));break;
+    case'auth-reset':resetPass();break;
+    case'sign-out':if(await ask('Sign out on this device? Your data stays saved online.','Sign out')){S.view='today';await fb.auth.signOut()}break;
     case'bk-dl':downloadBackup();break;
   }
 });
@@ -1042,7 +1133,7 @@ document.addEventListener('input',e=>{
   else if(t.id&&t.id.startsWith('t_')&&t.id.slice(2) in TS&&S.view==='tools'){TS[t.id.slice(2)]=t.value;vTools($('#main'))}
 });
 document.addEventListener('change',e=>{if(e.target.id==='bk-in'){const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.id==='s_client'){syncDraft();rerenderSession()}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet'))syncDraft()});
-document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure();else if(f.id==='tf')submitTpl()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure();else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;for(const id of['ask','pick','sheet'])if(!$('#'+id).hidden){if(id==='ask'&&askResolve){askResolve(false);askResolve=null}closeLayer(id);if(id==='pick')rerenderSession();break}});
 
 /* ---------- start ---------- */

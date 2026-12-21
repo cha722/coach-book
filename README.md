@@ -20,10 +20,11 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 
 ## Where the data is saved
 
-- **Online (Claude link):** when the app is opened from its claude.ai link while signed in, everything is saved in a private online database. It is the same on every phone or computer where you sign in, and nobody else can see it. The top bar shows "Saved online".
-- **On this device (GitHub Pages or a downloaded file):** everything is saved in the browser. The top bar shows "On this device". Use **Download backup** on the Today screen every week.
+- **Online with Firebase (recommended):** fill in the `FIREBASE` block at the top of the script in `index.html` (steps in [FIREBASE-SETUP.md](FIREBASE-SETUP.md)). The coach signs in with email and password, and everything is saved online in his private account: the same on every phone and computer, still working without internet in the gym. The top bar shows "Saved online".
+- **Online in Claude:** opened from its claude.ai link while signed in, the app uses Claude's private database instead.
+- **On this device:** with no Firebase settings, everything is saved in the browser. The top bar shows "On this device". Use **Download backup** on the Today screen every week.
 
-To move from the device version to the online one, tap **Download backup** in the device version, then **Restore backup** in the online version.
+Data already saved on a phone is offered to be moved online at the first sign-in. A backup file can also be restored into the online account.
 
 ## Open it
 
