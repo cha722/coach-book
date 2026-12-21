@@ -4,12 +4,19 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 
 ## What it does
 
-- Keeps every client with phone, goal, start weight and goal weight
-- Logs each workout from a library of about 100 gym machines and exercises, with sets, reps and kg
-- Shows weight before and now, with a progress ring toward the goal and a weight chart
+- Keeps every client with phone, goal, start weight, goal weight and height, with Call and WhatsApp buttons
+- Logs each workout from a library of about 250 gym machines and exercises (Chest, Back, Shoulders, Arms, Legs, Glutes, Core, Cardio, Functional, Mobility), with sets, reps and kg; filter by muscle or by equipment
+- Ready-made workout templates (Push, Pull, Legs, Full body, Glutes, Fat-loss circuit…) and your own saved templates
+- Fills in last time's numbers and best weight when you add an exercise, and can repeat a whole workout in one tap
+- Celebrates new personal records, shows total kg lifted, and estimates the max for one rep
+- Rest timer with sound and vibration inside every workout
+- Weight before and now, progress ring, weight chart and BMI
+- Body measurements: waist, chest, hips, arm, thigh and body fat, with change over time
 - Shows how each exercise improved over time, for example Leg press 60 → 90 kg
-- Calendar with planned and done sessions, and weekly repeats
-- Fills in last time's numbers when you add an exercise, and can repeat a whole workout in one tap
+- Share a progress report with the client (WhatsApp or any app)
+- Today screen: sessions, planned sessions not marked done, clients not seen in 2 weeks, backup reminder
+- Calendar with planned and done sessions, weekly repeats, and deleting a whole repeat series
+- Tools: rest timer, max-for-one-rep calculator, barbell plate calculator, BMI
 
 ## Where the data is saved
 
