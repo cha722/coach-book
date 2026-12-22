@@ -69,6 +69,7 @@ h2{font-size:26px;margin:28px 0 12px}
 .srow .t small{display:block;font-family:Barlow,sans-serif;font-weight:600;color:var(--mute);font-size:11px;margin-top:3px}
 .srow .w b{display:block;font-weight:700;font-size:16px}
 .av{display:inline-grid;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;font-family:var(--disp);font-weight:800;font-size:19px;color:#fff;background:hsl(var(--h) 62% 46%)}
+
 .av.xl{width:72px;height:72px;font-size:30px;border:3px solid rgba(255,255,255,.18)}
 .srow .w span{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;background:var(--soft);white-space:nowrap}
@@ -90,7 +91,7 @@ h2{font-size:26px;margin:28px 0 12px}
 .ccard .h{display:flex;gap:12px;align-items:center;margin-bottom:12px}
 .ccard .h div{flex:1}
 .ccard .h b{display:block;font-family:var(--disp);font-size:24px;font-weight:800;line-height:1.05}
-.ccard .h span{font-size:13px;color:var(--mute)}
+.ccard .h div span{font-size:13px;color:var(--mute)}
 .ccard .h em{font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
 .ccard p{display:none}
 .ccard .wl{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;gap:8px}
@@ -433,21 +434,75 @@ async function bootFirebase(){
   firebase.initializeApp(FIREBASE);
   const auth=firebase.auth(),fs=firebase.firestore();
   /* a "demo-" project talks to the local Firebase emulators (used for testing) */
-  if(FIREBASE.projectId.startsWith('demo-')){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080)}
-  /* keep working without internet in the gym: changes are stored and sent later */
-  else try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
+  if(FIREBASE.projectId.startsWith('demo-')){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8080);window.__cb={reads:0,get D(){return D}}}
+  /* keep a full copy on the phone: the app works without internet in the gym, and opening it
+     downloads only what changed (Firebase's free plan allows 50,000 reads a day) */
+  try{fs.settings({cacheSizeBytes:firebase.firestore.CACHE_SIZE_UNLIMITED,merge:true})}catch(e){}
+  try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
   fb={auth,fs};mode='fb';
-  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbUser=u;loaded=false;COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
+  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;COLS.forEach(c=>{FBM[c]=new Map();PEND[c]=new Map()});fbUser=u;loaded=false;COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
 }
-function listenFirebase(u){
-  const wait=new Set(COLS);render();
+/* Every record carries "u", the time the server saved it. A deleted record stays as a small
+   marker {deleted:true}, so other phones learn about the deletion. On opening, the app reads its
+   copy on the phone (free), then asks the server only for records saved since its newest one. */
+let fbRun=0;
+/* FBM: what the server has. PEND: what this phone saved and the server has not confirmed yet
+   (offline in the gym). The screen shows both, so nothing saved ever disappears from view. */
+const FBM={},PEND={};
+function fbShow(c){const m=new Map(FBM[c]);for(const[id,v]of PEND[c])v.deleted?m.delete(id):m.set(id,v);D[c]=[...m.values()]}
+function fbPend(c,v){PEND[c]&&PEND[c].set(v.id,v)}
+async function listenFirebase(u){
+  const run=++fbRun,wait=new Set(COLS);render();
   const slow=setTimeout(()=>{if(!loaded)banner('Still connecting to your data…')},10000);
   const ready=c=>{wait.delete(c);if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');syncChip();if(S.view==='login')S.view='today';refresh();afterLoad();offerMove()}};
-  COLS.forEach(c=>fbUnsub.push(fb.fs.collection(fbBase()+c).onSnapshot(snap=>{
-    D[c]=snap.docs.map(d=>({...d.data(),id:d.id}));ready(c);if(loaded)refresh();
-  },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')})));
+  const M=FBM;
+  const apply=(c,docs)=>{for(const d of docs){const v=d.data();if(!v||v.deleted)M[c].delete(d.id);else M[c].set(d.id,{...v,id:d.id});if(!d.metadata.hasPendingWrites)PEND[c].delete(d.id)}fbShow(c)};
+  for(const c of COLS){
+    M[c]=new Map();if(!PEND[c])PEND[c]=new Map();
+    const col=fb.fs.collection(fbBase()+c);
+    /* "synced until": newest save time in a reply the server marked complete; older saves are all on the phone */
+    const sk=LS+'-sync-'+u.uid+'-'+c;let since=0;
+    try{const snap=await col.get({source:'cache'});apply(c,snap.docs);if(snap.size)since=+localStorage.getItem(sk)||0}catch(e){}
+    if(run!==fbRun)return;
+    /* the server's replies are complete up to "since", so only newer saves are asked for */
+    const q=since?col.where('u','>',firebase.firestore.Timestamp.fromMillis(since)):col;
+    let first=1,mark=since;
+    fbUnsub.push(q.onSnapshot({includeMetadataChanges:true},snap=>{
+      const ch=snap.docChanges();
+      /* test counter (local test server only): documents the server sent */
+      if(window.__cb&&!snap.metadata.fromCache){window.__cb.reads+=first?snap.size:ch.length;first=0}
+      for(const x of ch)if(x.type==='removed')M[c].delete(x.doc.id);
+      apply(c,ch.filter(x=>x.type!=='removed').map(x=>x.doc));
+      if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){for(const d of snap.docs){const t=d.get('u');if(t&&t.toMillis&&t.toMillis()>mark)mark=t.toMillis()}try{localStorage.setItem(sk,mark)}catch(e){}}
+      ready(c);if(loaded)refresh();
+    },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')}));
+  }
 }
 const fbDoc=(col,id)=>fb.fs.doc(fbBase()+col+'/'+id);
+/* many records at once (restore, moving a phone's data online): sent straight to the server in
+   packets of 400. Going through the phone's offline copy is about 10 times slower for big lists. */
+const fsVal=v=>v==null?{nullValue:null}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):typeof v==='string'?{stringValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(fsVal)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fsVal(x)]))}};
+async function fbBulk(items,label){
+  const pid=FIREBASE.projectId,root=pid.startsWith('demo-')?'http://127.0.0.1:8080':'https://firestore.googleapis.com';
+  const url=root+'/v1/projects/'+pid+'/databases/(default)/documents:commit',name=(c,id)=>'projects/'+pid+'/databases/(default)/documents/'+fbBase()+c+'/'+id;
+  const M={};for(const c of COLS)M[c]=new Map(D[c].map(x=>[x.id,x]));
+  const writes=items.map(([c,r,gone])=>{
+    const clean=JSON.parse(JSON.stringify(r));delete clean.u;clean.id=String(clean.id);
+    gone?M[c].delete(clean.id):M[c].set(clean.id,clean);fbPend(c,gone?{id:clean.id,deleted:true}:clean);
+    return{update:{name:name(c,clean.id),fields:fsVal(gone?{id:clean.id,deleted:true}:clean).mapValue.fields},updateTransforms:[{fieldPath:'u',setToServerValue:'REQUEST_TIME'}]};
+  });
+  for(const c of COLS)D[c]=[...M[c].values()];refresh();
+  const send=async w=>{for(let t=0;;t++){const tok=await fbUser.getIdToken();
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({writes:w})}).catch(()=>null);
+    if(r&&r.ok)return;if(t>=2||r&&r.status<500&&r.status!==429)throw new Error('save '+(r?r.status:'offline'));await new Promise(f=>setTimeout(f,1500*(t+1)))}};
+  const packs=[];for(let i=0;i<writes.length;i+=400)packs.push(writes.slice(i,i+400));
+  /* live updates pause while sending and catch up in one go after */
+  fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;
+  try{for(let i=0;i<packs.length;i+=4){
+    await Promise.all(packs.slice(i,i+4).map(send));
+    const done=Math.min(writes.length,(i+4)*400);if(done<writes.length)toast(label+' '+done+' of '+writes.length,60000);
+  }}catch(e){for(const[c,r]of items)PEND[c]&&PEND[c].delete(String(r.id));throw e}finally{if(fbUser)listenFirebase(fbUser)}
+}
 /* first sign-in on a phone that already has clients saved on it: offer to move them online */
 async function offerMove(){
   let s=null;try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
@@ -459,8 +514,8 @@ async function offerMove(){
   const yes=await ask(n+' client'+(n>1?'s are':' is')+' saved on this device. Move '+(n>1?'them':'it')+' into your online account, with all workouts and weights?','Move online');
   try{localStorage.setItem(flag,today())}catch(e){}
   if(!yes)return;
-  let k=0;for(const c of COLS)for(const r of(Array.isArray(s[c])?s[c]:[]))if(r&&r.id&&!D[c].some(x=>x.id===r.id)){await put(c,r);k++}
-  toast(k+' records moved online');
+  const items=[];for(const c of COLS)for(const r of(Array.isArray(s[c])?s[c]:[]))if(r&&r.id&&!D[c].some(x=>x.id===r.id))items.push([c,r]);
+  try{await fbBulk(items,'Moving online…');toast(items.length+' records moved online')}catch(e){console.error(e);toast('Could not move everything. Try again later.')}
 }
 const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/wrong-password':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
 function vLogin(m){
@@ -523,7 +578,7 @@ async function put(col,obj){
   try{
     if(mode==='db'){const{id,...rest}=clean;await db.doc(path(col,id)).set({...rest,id})}
     /* Firebase confirms later (or when back online), so don't wait for it */
-    else if(mode==='fb')fbDoc(col,clean.id).set(clean).catch(e=>{console.error(e);toast('Could not save online. Try again.')});
+    else if(mode==='fb'){delete clean.u;fbPend(col,clean);fbDoc(col,clean.id).set({...clean,u:firebase.firestore.FieldValue.serverTimestamp()}).catch(e=>{console.error(e);PEND[col].delete(clean.id);toast('Could not save online. Try again.')})}
     /* show the change at once; online, the database's own update follows */
     const a=D[col],i=a.findIndex(x=>x.id===clean.id);i<0?a.push(clean):a[i]=clean;
     if(mode==='local')saveLocal();refresh();
@@ -533,9 +588,16 @@ async function put(col,obj){
 async function del(col,id){
   try{
     if(mode==='db')await db.doc(path(col,id)).delete();
-    else if(mode==='fb')fbDoc(col,id).delete().catch(e=>{console.error(e);toast('Could not delete online. Try again.')});
+    else if(mode==='fb'){fbPend(col,{id,deleted:true});fbDoc(col,id).set({id,deleted:true,u:firebase.firestore.FieldValue.serverTimestamp()}).catch(e=>{console.error(e);PEND[col].delete(id);toast('Could not delete online. Try again.')})}
     D[col]=D[col].filter(x=>x.id!==id);if(mode==='local')saveLocal();refresh();
   }catch(e){console.error(e);toast('Could not delete. Try again.')}
+}
+/* delete many records together ([[list,id],…]); online they go in packets of 400 */
+async function delMany(list){
+  if(mode!=='fb'){for(const[c,id]of list)await del(c,id);return}
+  const ts=firebase.firestore.FieldValue.serverTimestamp(),gone={};
+  for(let i=0;i<list.length;i+=400){const b=fb.fs.batch();for(const[c,id]of list.slice(i,i+400)){b.set(fbDoc(c,id),{id,deleted:true,u:ts});fbPend(c,{id,deleted:true});(gone[c]=gone[c]||new Set).add(id)}b.commit().catch(e=>{console.error(e);toast('Could not delete online. Try again.')})}
+  for(const c in gone)D[c]=D[c].filter(x=>!gone[c].has(x.id));refresh();
 }
 
 /* ---------- lookups ---------- */
@@ -671,7 +733,7 @@ function backupCard(){
   ${mode==='fb'&&fbUser?`<h2>Account</h2><div class="card acct"><span>${COACH?'Signed in on this device':'Signed in as <b>'+esc(fbUser.email||'')+'</b>'}</span><button class="btn small" data-a="sign-out">Sign out</button></div>`:''}`;
 }
 async function downloadBackup(){
-  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},null,1),name='coach-book-backup-'+today()+'.json';
+  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},(k,v)=>k==='u'&&v&&typeof v==='object'?undefined:v,1),name='coach-book-backup-'+today()+'.json';
   const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
   if(dl){try{await dl.save({filename:name,data:new Blob([text],{type:'application/json'})})}catch(e){toast('Backup not saved');return}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -683,14 +745,20 @@ async function restoreBackup(file){
     const j=JSON.parse(await file.text()),d=j&&j.data;
     if(!d||!Array.isArray(d.clients))throw 0;
     if(!(await ask('Replace everything in the app with this backup ('+d.clients.length+' clients)?','Restore')))return;
-    if(online()){
+    if(mode==='fb'){
+      if(!navigator.onLine){toast('Connect to the internet to restore a backup.');return}
+      const items=[],keep={};
+      for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[]))if(r&&r.id){keep[c].add(String(r.id));items.push([c,r])}}
+      for(const c of COLS)for(const r of D[c])if(!keep[c].has(String(r.id)))items.push([c,{id:r.id},1]);
+      await fbBulk(items,'Restoring…');
+    }else if(online()){
       /* write every record of the backup, then remove online records that are not in it */
       const keep={};let n=0,total=COLS.reduce((t,c)=>t+(Array.isArray(d[c])?d[c].length:0),0);
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[])){if(!r||!r.id)continue;keep[c].add(r.id);if(!(await put(c,r)))throw 1;if(++n%10===0)toast('Restoring… '+n+' of '+total)}}
       for(const c of COLS)for(const r of D[c].slice())if(!keep[c].has(r.id))await del(c,r.id);
     }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:[]);saveLocal();refresh()}
     toast('Backup restored');
-  }catch(e){toast(e===1?'Restore stopped. Try again.':'That file is not a Coach book backup')}
+  }catch(e){console.error(e);toast(e===1||e&&e.code?'Restore stopped. Try again.':'That file is not a Coach book backup')}
 }
 function vClients(m){
   if(m.dataset.v!=='clients'){
@@ -1085,7 +1153,7 @@ async function deleteSession(){
   const c=later.length?await choose('Delete this session?',[['one','Only this one'],['all','This and the next '+later.length]]):(await ask('Delete this '+(d.status==='done'?'workout':'session')+'?'))?'one':null;
   if(!c)return;
   await del('sessions',d.id);
-  if(c==='all')for(const s of later)await del('sessions',s.id);
+  if(c==='all')await delMany(later.map(s=>['sessions',s.id]));
   closeLayer('sheet');toast(c==='all'?(later.length+1)+' sessions deleted':'Deleted');
 }
 
@@ -1135,7 +1203,7 @@ document.addEventListener('click',async ev=>{
     case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
     case'toggle-off':S.showOff=!S.showOff;render();break;
-    case'del-c':{const c=client($('#cf').dataset.id);if(await ask('Delete '+c.name+' and all their workouts, weights and measurements? This cannot be undone.')){closeLayer('sheet');for(const s of D.sessions.filter(s=>s.clientId===c.id))await del('sessions',s.id);for(const w of D.weights.filter(w=>w.clientId===c.id))await del('weights',w.id);for(const m of D.measures.filter(m=>m.clientId===c.id))await del('measures',m.id);await del('clients',c.id);S.view='clients';render();toast('Client deleted')}break}
+    case'del-c':{const c=client($('#cf').dataset.id);if(await ask('Delete '+c.name+' and all their workouts, weights and measurements? This cannot be undone.')){closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),['clients',c.id]]);S.view='clients';render();toast('Client deleted')}break}
     case'weigh':weightForm();break;
     case'del-w':if(await ask('Delete this weight entry?'))await del('weights',id);break;
     case'log':newSession({status:'done'});break;
