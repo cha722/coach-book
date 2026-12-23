@@ -1,4 +1,4 @@
-# Put Coach book online with Firebase
+# Put Coach Ahmed's book online with Firebase
 
 Firebase (by Google) is the online database. The free plan ("Spark") is more than enough for one coach and needs no credit card.
 It takes about 10 minutes. You need a Google account.
@@ -46,5 +46,5 @@ Once the app is online (GitHub Pages: <https://cha722.github.io/coach-book/>), t
 
 - If he already used the app on this phone, it offers to **move his clients online** after he signs in.
 - On another phone or computer he types the same password.
-- Without internet in the gym, the app keeps working and sends the changes when the connection is back.
+- Without internet in the gym, the app opens, keeps working and sends the changes when the connection is back.
 - Use a strong password (at least 10 characters, not a birthday): it is the only key to his data.

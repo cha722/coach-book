@@ -1,4 +1,4 @@
-# Coach book
+# Coach Ahmed
 
 A private workout book for a personal trainer. It runs in the browser, on a phone or a computer.
 
@@ -15,6 +15,9 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - One tap to WhatsApp: session reminder, workout summary, and a progress picture (with or without body weight). The coach's own workout notes are never included
 - Charts for body weight and for each exercise, and 12 weeks of consistency
 - The phone's back button goes back inside the app
+- Opens and works without internet after the first visit; changes are sent when the connection is back. Tap the label at the top right to see what is saved and what is still to send
+- Every unsent change is kept twice on the phone until the server confirms it
+- Deleted clients, workouts and weights can be brought back for 30 days (Today, Recently deleted)
 - A workout being typed is kept if the phone locks or the page closes, and closing it asks before losing anything
 - Celebrates new personal records, shows total kg lifted, and estimates the max for one rep
 - Rest timer with sound and vibration inside every workout
@@ -37,3 +40,8 @@ Data already saved on a phone is offered to be moved online at the first sign-in
 ## Open it
 
 Turn on GitHub Pages for this repository (Settings → Pages → Deploy from branch → main), then open the link GitHub gives you.
+
+## Files
+
+- `index.html`: the whole app
+- `sw.js`: keeps a copy of the app on the phone so it opens without internet. It must be a separate file (a browser rule). If the Firebase version changes in `index.html`, change it here too and raise `coach-v1`.
