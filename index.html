@@ -723,19 +723,21 @@ const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again. Tap 
 function pwForm(){
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">Change password</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
   <form id="pf"><input type="text" autocomplete="username" value="${esc(COACH?COACH_NAME:fbUser.email||'')}" hidden readonly>
-  <label class="f">Password now<input id="p_old" type="password" autocomplete="current-password" required autofocus></label>
-  <label class="f">New password<input id="p_new" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></label>
-  <label class="f">New password again<input id="p_new2" type="password" autocomplete="new-password" required></label>
-  <p id="p_err" class="aerr" role="alert" hidden></p><p class="sub" style="margin-top:0">Write it down somewhere safe. There is no email to reset it.</p>
+  <label class="f">Password now<input id="p_old" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password" required autofocus></label>
+  <label class="f">New password<input id="p_new" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" required placeholder="At least 8 characters"></label>
+  <label class="f">New password again<input id="p_new2" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password" required></label>
+  <button type="button" class="btn small" data-a="pw-show" aria-pressed="false" style="margin-bottom:12px">Show passwords</button>
+  <p id="p_err" class="aerr" role="alert" hidden></p><p class="sub" style="margin-top:0">Write it down somewhere safe. If you forget it, ask Omar.</p>
   <div class="foot"><button class="btn main" type="submit">Change password</button></div></form>`);
 }
 async function savePw(){
-  const err=$('#p_err'),say=t=>{err.textContent=t;err.hidden=false},o=$('#p_old').value,n=$('#p_new').value,b=$('#pf button[type=submit]');err.hidden=true;
+  const err=$('#p_err'),say=t=>{err.textContent=t;err.hidden=false},o=$('#p_old').value,n=$('#p_new').value.trim(),b=$('#pf button[type=submit]');err.hidden=true;
   if(!o)return say('Type the password you use now.');
   if(n.length<8)return say('The new password needs at least 8 characters.');
-  if(n!==$('#p_new2').value)return say('The two new passwords are not the same.');
+  if(n!==$('#p_new2').value.trim())return say('The two new passwords are not the same.');
   b.disabled=true;
-  try{await fbUp;await fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email,o));await fbUser.updatePassword(n);closeLayer('sheet');toast('Password changed',3000)}
+  try{await fbUp;const re=x=>fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email,x));
+    await re(o).catch(e=>{const t=o.trim();if(t&&t!==o&&/credential|password/.test(e.code||''))return re(t);throw e});await fbUser.updatePassword(n);closeLayer('sheet');toast('Password changed',3000)}
   catch(e){b.disabled=false;say(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'?'The password you use now is not right.':AUTH_ERR[e.code]||'Could not change it. Try again.')}
 }
 function vLogin(m){
@@ -749,7 +751,7 @@ function vLogin(m){
     <label class="f">Password<span class="pwrap"><input id="a_pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus enterkeyhint="go"><button type="button" class="eye" data-a="pw-eye" aria-label="Show password" aria-pressed="false">Show</button></span></label>
     <p id="a_err" class="aerr" role="alert" hidden></p>
     <button class="btn main big" type="submit" style="width:100%">Open my book</button>
-    <p class="sub" style="margin:14px 0 0;text-align:center">Only once: after this, the app opens by itself on this phone. If the phone offers to save the password, say yes.</p><p class="sub" style="margin:8px 0 0;text-align:center">Forgot it? Ask the person who set up the app.</p></form>`;
+    <p class="sub" style="margin:14px 0 0;text-align:center">Only once: after this, the app opens by itself on this phone. If the phone offers to save the password, say yes.</p><p class="sub" style="margin:8px 0 0;text-align:center">Forgot it? Ask Omar.</p></form>`;
     return;
   }
   const up=authMode==='up';
@@ -1945,6 +1947,7 @@ document.addEventListener('click',async ev=>{
     case'rest-stop':stopRest();break;
     case'auth-mode':authMode=authMode==='up'?'in':'up';vLogin($('#main'));break;
     case'auth-reset':resetPass();break;
+    case'pw-show':{const on=$('#p_new').type==='password';for(const i of['p_old','p_new','p_new2'])$('#'+i).type=on?'text':'password';b.textContent=on?'Hide passwords':'Show passwords';b.setAttribute('aria-pressed',on);break}
     case'pw-eye':{const i=$('#a_pass'),on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'Hide':'Show';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Hide password':'Show password');i.focus();break}
     case'sync-info':syncInfo();break;
     case'trash':trashSheet();break;
