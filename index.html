@@ -368,7 +368,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .wide{width:100%;margin-top:10px}
 @media(max-width:479px){header.top small{display:none}.sync{margin-inline-start:auto}}
 .sync{white-space:nowrap;flex:none}.hrow .btn{white-space:nowrap;flex:none}
-@media(max-width:359px){.stat{padding:10px 8px}.stat b{font-size:30px}.stat span{font-size:12px}.set{gap:5px;grid-template-columns:34px minmax(0,1fr) minmax(0,1.2fr) 32px}.set.one{grid-template-columns:34px minmax(0,1fr) 32px}.set .rm{width:32px}.set input{padding:10px 32px 10px 9px}.set label i{inset-inline-end:7px;font-size:12px}.up{gap:9px;padding:12px 10px}.up .t{font-size:24px}}
+@media(max-width:359px){.day .dots{gap:2px}.day .dots i{width:5px;height:5px}.hero .plate{opacity:.45}.phero .btn{margin-top:4px}.stat{padding:10px 8px}.stat b{font-size:30px}.stat span{font-size:12px}.set{gap:5px;grid-template-columns:34px minmax(0,1fr) minmax(0,1.2fr) 32px}.set.one{grid-template-columns:34px minmax(0,1fr) 32px}.set .rm{width:32px}.set input{padding:10px 32px 10px 9px}.set label i{inset-inline-end:7px;font-size:12px}.up{gap:9px;padding:12px 10px}.up .t{font-size:24px}}
 .shot{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:16px;background:var(--soft);aspect-ratio:4/5}
 label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;font-size:15px}label.chk input{width:22px;height:22px;accent-color:var(--brand)}
 svg.wchart{touch-action:pan-y}
@@ -1711,6 +1711,7 @@ function blankSets(k,prev){
 }
 function newSession(o){
   const ids=D.clients.filter(c=>!c.off);
+  if(!ids.length&&!o.clientId){clientForm();toast('Add your first client, then come back here.',4000);return}
   openSession({id:null,nid:uid(),clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
 }
 function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;draftOrig=restored?'':JSON.stringify(draft);sessionSheet();stayAwake()}
