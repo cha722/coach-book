@@ -22,6 +22,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - After a bad connection, changes are sent within about 3 seconds of the internet coming back
 - Sessions can be marked as missed; a month summary in the calendar
 - Planning asks only for client, date and time; logging offers "Same as last time" and the client's usual exercises in one tap, or "Done, no details"
+- Numbers brought over from an earlier workout must be confirmed exercise by exercise before the workout can be saved
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one
 - Changing one session of a repeated plan can change all the following ones; warning when two clients are less than an hour apart
 - Reminders for all of tomorrow's clients in one list; birthdays
