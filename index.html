@@ -149,7 +149,10 @@ details summary{cursor:pointer;color:var(--brand-t);font-weight:600;min-height:4
 .day[aria-pressed=true] .dots i{background:#fff}
 .day .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
 .day .dots i{width:6px;height:6px;border-radius:50%;background:var(--brand)}
-.day .dots i.p{background:var(--warn)}
+.day .dots i.p{background:var(--warn)}.day .dots i.m{background:var(--mute)}
+.seg.three{grid-template-columns:repeat(3,1fr)}.pill.missed{color:var(--mute)}.srow.missed .w b{color:var(--mute)}
+.wlog .ed{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:0;padding:0;min-height:40px;text-align:start;color:var(--ink);font-size:14px}
+.mon{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 2px 0;font-size:14px;color:var(--mute)}.mon b{color:var(--ink)}
 .exg{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4px 16px 6px;margin-top:14px}
 .exg h2{font-size:24px;margin:12px 0 4px;display:flex;align-items:center;gap:10px}
 .exg h2::before{content:"";width:14px;height:14px;border-radius:4px;background:var(--gc)}
@@ -210,10 +213,12 @@ label.f textarea{min-height:90px;resize:vertical}
 .pk span{font-size:13px;color:var(--mute)}
 .pk .add{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:20px;color:var(--brand)}
 .pk.on .add{background:var(--brand);color:#fff}
-#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
 #toast[hidden]{display:none}
 #timer{position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
 #timer[hidden]{display:none}
+.fold{margin-top:4px}.fold .list{margin-top:4px}
+.layer:not([hidden])~#toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 #ask:not([hidden])~#timer{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
 #timer:not([hidden])~#toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 #timer b{font-family:var(--disp);font-size:24px;font-weight:800;min-width:110px;font-variant-numeric:tabular-nums}
@@ -434,8 +439,10 @@ const ago=s=>{const d=Math.round((parse(today())-parse(s))/864e5);return d===0?'
 
 /* ---------- data ---------- */
 /* templates and measures were added later: old data without them simply starts with empty lists */
-const COLS=['clients','sessions','weights','exercises','templates','measures'];
-const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[]};
+const COLS=['clients','sessions','weights','exercises','templates','measures','settings'];
+const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[],settings:[]};
+/* never wait for this list: the app must open even if it has not arrived yet */
+const MUST=COLS.filter(c=>c!=='settings');
 let db=null,mode='loading',loaded=false,base='';
 const LS='coachbook-v1';
 /* ---------- Firebase: the online database ----------
@@ -491,7 +498,7 @@ async function bootFirebase(){
   try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){} /* ask the phone never to clear the app's data by itself */
   fb={auth,fs};mode='fb';
-  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;COLS.forEach(c=>{FBM[c]=new Map();PEND[c]=new Map();TRASH[c]=new Map()});fbUser=u;loaded=false;outLoad();COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
+  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;COLS.forEach(c=>{FBM[c]=new Map();PEND[c]=new Map();TRASH[c]=new Map()});setsOk=offered=false;fbUser=u;loaded=false;outLoad();COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
 }
 /* Every record carries "u", the time the server saved it. A deleted record stays as a small
    marker {deleted:true}, so other phones learn about the deletion. On opening, the app reads its
@@ -520,7 +527,7 @@ const flat=v=>Array.isArray(v)?v.map(flat):v&&typeof v==='object'?Object.keys(v)
 const sameRec=(a,b)=>{const x={...a},y={...b};delete x.u;delete y.u;return JSON.stringify(flat(x))===JSON.stringify(flat(y))};
 const ms=t=>t&&t.toMillis?t.toMillis():0;
 /* every change goes through here: ops = [[list, record]…]; a record with deleted:true is a deletion */
-function fbWrite(ops){
+function fbWrite(ops,tries=0){
   const ts=firebase.firestore.FieldValue.serverTimestamp(),t=outT=Math.max(Date.now(),outT+1);
   for(const[c,r]of ops){fbPend(c,r);OUT[c+'/'+r.id]={c,r,t}}
   outSave();
@@ -528,7 +535,8 @@ function fbWrite(ops){
     const part=ops.slice(i,i+400),b=fb.fs.batch();part.forEach(([c,r])=>b.set(fbDoc(c,r.id),{...r,u:ts}));
     const box=OUT;
     b.commit().then(()=>{if(box!==OUT)return;for(const[c,r]of part){const e=OUT[c+'/'+r.id];if(e&&e.r===r)delete OUT[c+'/'+r.id]}outSave()})
-      .catch(e=>{console.error(e);toast('Kept on this phone, not online yet. The app will try again.',4000)});
+      .catch(e=>{console.error(e);if(box!==OUT)return;if(!tries)toast('Kept on this phone, not online yet. The app will try again.',4000);
+        setTimeout(()=>{if(box!==OUT)return;const l=part.filter(([c,r])=>OUT[c+'/'+r.id]&&OUT[c+'/'+r.id].r===r);if(l.length)fbWrite(l,tries+1)},Math.min(6e5,2e4*2**tries))});
   }
 }
 /* once the server's copy is complete: send again what never arrived, unless a newer save is there */
@@ -543,7 +551,7 @@ function outCheck(c,wait){
 function fbShow(c){const m=new Map(FBM[c]);for(const[id,v]of PEND[c])v.deleted?m.delete(id):m.set(id,v);D[c]=[...m.values()]}
 function fbPend(c,v){PEND[c]&&PEND[c].set(v.id,v)}
 async function listenFirebase(u){
-  const run=++fbRun,wait=new Set(COLS);render();
+  const run=++fbRun,wait=new Set(MUST);render();
   const slow=setTimeout(()=>{if(!loaded)banner(navigator.onLine?'Still connecting to your data…':'No internet. Connect once so this phone can load your clients.')},navigator.onLine?10000:1500);
   const ready=c=>{wait.delete(c);if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');syncChip();if(S.view==='login')S.view='today';refresh();afterLoad();offerMove()}};
   const M=FBM;
@@ -580,7 +588,8 @@ async function listenFirebase(u){
         const old=[...TRASH[c].values()].filter(r=>r.del<Date.now()-30*864e5);if(old.length)fbWrite(old.map(r=>[c,{id:r.id,deleted:true}]))}
       /* never show an empty book just because the phone is offline */
       if(!snap.metadata.fromCache||M[c].size)ready(c);
-      if(loaded)refresh();
+      if(!snap.metadata.fromCache&&c==='settings')setsReady();
+      if(loaded&&c!=='settings')refresh();
     },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')}));
   }
 }
@@ -592,10 +601,11 @@ async function fbBulk(items,label){
   const pid=FIREBASE.projectId,root=pid.startsWith('demo-')?'http://127.0.0.1:8080':'https://firestore.googleapis.com';
   const url=root+'/v1/projects/'+pid+'/databases/(default)/documents:commit',name=(c,id)=>'projects/'+pid+'/databases/(default)/documents/'+fbBase()+c+'/'+id;
   const M={};for(const c of COLS)M[c]=new Map(D[c].map(x=>[x.id,x]));
-  const writes=items.map(([c,r,gone])=>{
-    const clean=JSON.parse(JSON.stringify(r));delete clean.u;clean.id=String(clean.id);
-    gone?M[c].delete(clean.id):M[c].set(clean.id,clean);fbPend(c,gone?{id:clean.id,deleted:true}:clean);
-    return{update:{name:name(c,clean.id),fields:fsVal(gone?{id:clean.id,deleted:true}:clean).mapValue.fields},updateTransforms:[{fieldPath:'u',setToServerValue:'REQUEST_TIME'}]};
+  const when=Date.now(),writes=items.map(([c,r,gone])=>{
+    /* what a restore removes stays in Recently deleted, like any other deletion */
+    const clean=JSON.parse(JSON.stringify(gone?{...M[c].get(String(r.id)),id:r.id,deleted:true,del:when}:r));delete clean.u;clean.id=String(clean.id);
+    gone?M[c].delete(clean.id):M[c].set(clean.id,clean);fbPend(c,clean);
+    return{update:{name:name(c,clean.id),fields:fsVal(clean).mapValue.fields},updateTransforms:[{fieldPath:'u',setToServerValue:'REQUEST_TIME'}]};
   });
   for(const c of COLS)D[c]=[...M[c].values()];refresh();
   const send=async w=>{for(let t=0;;t++){const tok=await fbUser.getIdToken();
@@ -624,6 +634,24 @@ async function offerMove(){
   try{await fbBulk(items,'Moving online…');toast(items.length+' records moved online')}catch(e){console.error(e);toast('Could not move everything. Try again later.')}
 }
 const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/wrong-password':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
+function pwForm(){
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">Change password</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  <form id="pf"><input type="email" autocomplete="username" value="${esc(fbUser.email||'')}" hidden readonly>
+  <label class="f">Password now<input id="p_old" type="password" autocomplete="current-password" required autofocus></label>
+  <label class="f">New password<input id="p_new" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></label>
+  <label class="f">New password again<input id="p_new2" type="password" autocomplete="new-password" required></label>
+  <p id="p_err" class="aerr" role="alert" hidden></p><p class="sub" style="margin-top:0">Write it down somewhere safe. There is no email to reset it.</p>
+  <div class="foot"><button class="btn main" type="submit">Change password</button></div></form>`);
+}
+async function savePw(){
+  const err=$('#p_err'),say=t=>{err.textContent=t;err.hidden=false},o=$('#p_old').value,n=$('#p_new').value,b=$('#pf button[type=submit]');err.hidden=true;
+  if(!o)return say('Type the password you use now.');
+  if(n.length<8)return say('The new password needs at least 8 characters.');
+  if(n!==$('#p_new2').value)return say('The two new passwords are not the same.');
+  b.disabled=true;
+  try{await fbUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(fbUser.email,o));await fbUser.updatePassword(n);closeLayer('sheet');toast('Password changed',3000)}
+  catch(e){b.disabled=false;say(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'?'The password you use now is not right.':AUTH_ERR[e.code]||'Could not change it. Try again.')}
+}
 function vLogin(m){
   m.dataset.v='login';
   if(COACH){
@@ -670,12 +698,13 @@ async function boot(){
   if(!db||!id){clearTimeout(slow);useLocal('Sign in to claude.ai to save online. For now, changes stay on this device only.');return}
   base='data/users/'+id+'/lists/';
   mode='db';
-  const wait=new Set(COLS);
+  const wait=new Set(MUST);
   const ready=c=>{wait.delete(c);if(!wait.size&&!loaded){loaded=true;clearTimeout(slow);banner('');syncChip();afterLoad()}};
   COLS.forEach(c=>db.collection(path(c)).onSnapshot(snap=>{
     D[c]=snap.docs.map(d=>({...d.data(),id:d.id}));
+    if(c==='settings')setsReady();
     ready(c);
-    if(loaded)refresh();
+    if(loaded&&c!=='settings')refresh();
   },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')}));
 }
 async function put(col,obj){
@@ -687,7 +716,7 @@ async function put(col,obj){
     else if(mode==='fb'){delete clean.u;fbWrite([[col,clean]])}
     /* show the change at once; online, the database's own update follows */
     const a=D[col],i=a.findIndex(x=>x.id===clean.id);i<0?a.push(clean):a[i]=clean;
-    if(mode==='local')saveLocal();refresh();
+    if(mode==='local')saveLocal();if(col!=='settings')refresh();
     return true;
   }catch(e){console.error(e);toast('Could not save. Try again.');return false}
 }
@@ -719,7 +748,7 @@ function trash(){
   return Object.entries(g).map(([t,l])=>{
     const cl=l.filter(x=>x[0]==='clients'),[c,r]=l[0],who=r.clientId?cname(r.clientId):'';
     const what={sessions:'session',weights:'weight',measures:'measurements',exercises:'exercise',templates:'template'}[c];
-    return{t:+t,l,name:cl.length?cl[0][1].name:r.name||r.n||who,info:cl.length?'Client'+(l.length>1?' and '+(l.length-1)+' records':''):l.length>1?l.length+' '+what+(what.endsWith('s')?'':'s'):what[0].toUpperCase()+what.slice(1)+(r.date?' of '+nice(r.date):'')+(r.kg?' · '+fmt(num(r.kg))+' kg':'')};
+    return{t:+t,l,name:cl.length>1?cl.length+' clients':cl.length?cl[0][1].name:r.name||r.n||who,info:cl.length>1?l.length+' records':cl.length?'Client'+(l.length>1?' and '+(l.length-1)+' records':''):l.length>1?l.length+' '+what+(what.endsWith('s')?'':'s'):what[0].toUpperCase()+what.slice(1)+(r.date?' of '+nice(r.date):'')+(r.kg?' · '+fmt(num(r.kg))+' kg':'')};
   }).sort((a,b)=>b.t-a.t);
 }
 function trashSheet(){
@@ -744,7 +773,48 @@ async function syncInfo(){
   ${li(1,'Saved on this phone',D.clients.length+(D.clients.length===1?' client, ':' clients, ')+D.sessions.length+(D.sessions.length===1?' session':' sessions'))}
   ${li(!n,n?n+' change'+(n>1?'s':'')+' to send':'Everything is online',n?(on?'Sending now.':'Kept safe here. Sent by itself when the internet is back.'):'The same on every phone where you sign in')}
   ${li(offReady,offReady?'Opens without internet':'Getting ready to open without internet',offReady?'You can work in the gym with no connection':'Open the app once more with internet')}</div>
-  <div class="foot"><button class="btn main" data-a="close">Close</button></div>`);
+  <p class="sub" id="dbc" role="status">Want proof? The app can ask the database for every record and compare.</p>
+  <div class="foot"><button class="btn" data-a="db-check">Check the database</button><button class="btn main" data-a="close">Close</button></div>`);
+}
+
+/* ---------- settings ----------
+   one record, "main": rest time, client order, date of the last backup.
+   "draft-<phone>": the workout being typed on that phone, so another phone can continue it */
+const oldSet=k=>{try{return localStorage.getItem(LS+'-'+k)}catch(e){return null}}; /* where they were before */
+const conf=()=>D.settings.find(x=>x.id==='main')||{};
+const setConf=(k,v)=>put('settings',{...conf(),id:'main',[k]:v});
+const DEV=(()=>{let v=oldSet('dev');if(!v){v=uid();try{localStorage.setItem(LS+'-dev',v)}catch(e){}}return v})();
+let setsOk=false,offered=false;
+function setsReady(){const was=setsOk;setsOk=true;if(!was){const r=oldSet('rest'),k=oldSet('bk'),o={...conf()};if(r!=null&&o.rest==null)o.rest=+r;if(k&&!o.bk)o.bk=k;if(o.rest!==conf().rest||o.bk!==conf().bk)put('settings',{...o,id:'main'})}if(!was&&conf().sort){S.csort=conf().sort;if(loaded&&S.view==='clients')render()}offerDraft()}
+/* a workout left open on another phone (or on this one, before its storage was cleared) */
+async function offerDraft(){
+  if(offered||!loaded||!setsOk||openTop())return;
+  const x=D.settings.filter(x=>x.id.startsWith('draft-')&&x.id!=='draft-'+DEV&&x.d&&Date.now()-x.t<2*864e5).sort((a,b)=>b.t-a.t)[0];if(!x)return;
+  let d;try{d=JSON.parse(x.d)}catch(e){return}
+  if(d.nid&&D.sessions.some(s=>s.id===d.nid)||d.id&&!D.sessions.some(s=>s.id===d.id))return;
+  offered=true;
+  if(await ask('An unfinished workout'+(client(d.clientId)?' for '+cname(d.clientId):'')+' was typed on another phone. Continue it here?','Continue')){openSession(d,1);keepDraft();put('settings',{id:x.id,d:'',t:Date.now()})}
+}
+let dTimer=null;
+function draftOnline(now){
+  clearTimeout(dTimer);if(mode!=='fb'&&mode!=='db'||mode==='fb'&&!fbUser||!loaded)return;
+  const go=()=>{const d=draft&&!$('#sheet').hidden&&draftChanged()?JSON.stringify(draft):'';if(((D.settings.find(x=>x.id==='draft-'+DEV)||{}).d||'')!==d)put('settings',{id:'draft-'+DEV,d,t:Date.now()})};
+  now?go():dTimer=setTimeout(go,3000);
+}
+/* ---------- "Check the database": asks the server itself, not the phone's copy ---------- */
+async function checkDb(b){
+  if(!navigator.onLine){toast('Connect to the internet first');return}
+  b.disabled=true;b.textContent='Checking…';
+  try{
+    let n=0;const miss=[];
+    for(const c of COLS){
+      const snap=await fb.fs.collection(fbBase()+c).get({source:'server'}),on=new Set(snap.docs.map(d=>d.id));
+      for(const r of D[c]){n++;if(!on.has(r.id)){const o=JSON.parse(JSON.stringify(r));delete o.u;miss.push([c,o])}}
+    }
+    if(miss.length)fbWrite(miss);
+    const wait=outN(),e=$('#dbc');if(e)e.textContent=miss.length?miss.length+' record'+(miss.length>1?'s were':' was')+' missing and '+(miss.length>1?'are':'is')+' being sent now.':wait?'The server is there. '+wait+' change'+(wait>1?'s are':' is')+' still on the way.':'Checked: all '+n.toLocaleString()+' records are in the database.';
+  }catch(e){console.error(e);const x=$('#dbc');if(x)x.textContent='Could not reach the database. Nothing is lost; try again in a moment.'}
+  b.disabled=false;b.textContent='Check again';
 }
 
 /* ---------- lookups ---------- */
@@ -774,6 +844,7 @@ function bestFor(cid,name,exceptId){
 }
 const bare=({ok,...s})=>s; /* a set without its "done" tick, which only lives while a workout is open */
 const filled=s=>Object.values(bare(s)).some(v=>String(v??'').trim()!=='');
+const isPlan=s=>s.status!=='done'&&s.status!=='missed';
 const dow=d=>(parse(d).getDay()+6)%7; /* Monday = 0 */
 const first=n=>String(n||'').trim().split(/\s+/)[0];
 const WARN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 20h18.4zM12 10v4.5M12 17.4v.1"/></svg>';
@@ -811,14 +882,18 @@ function exProgress(cid){
   }).filter(Boolean).sort((a,b)=>b.times-a.times||a.n.localeCompare(b.n));
 }
 
+const plain=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/* every word typed must be there, in any order; digits also match a phone written with spaces */
+function finder(q){const w=plain(q).trim().split(/\s+/).filter(Boolean),dg=q.replace(/\D/g,'');
+  return(text,phone)=>{const t=plain(text);return w.every(x=>t.includes(x))||dg.length>2&&/^[\d\s+()-]+$/.test(q.trim())&&String(phone||'').replace(/\D/g,'').includes(dg.replace(/^0+/,''))}}
 /* ---------- UI state ---------- */
 const S={view:'today',client:null,month:today().slice(0,7),day:today(),cq:'',showOff:false,eq:'',eg:'All',ek:'All',pg:'All',pq:'',csort:'name'};
 let draft=null,pendingDraft=null,draftOrig='';
 /* the workout being typed is kept on the phone, so a locked phone or a closed tab loses nothing */
 const DK=LS+'-draft';
 const draftChanged=()=>!!draft&&JSON.stringify(draft)!==draftOrig;
-function keepDraft(){try{if(draft&&!$('#sheet').hidden&&draftChanged())localStorage.setItem(DK,JSON.stringify({t:Date.now(),d:draft}));else localStorage.removeItem(DK)}catch(e){}}
-function dropDraft(){try{localStorage.removeItem(DK)}catch(e){}}
+function keepDraft(){try{if(draft&&!$('#sheet').hidden&&draftChanged())localStorage.setItem(DK,JSON.stringify({t:Date.now(),d:draft}));else localStorage.removeItem(DK)}catch(e){}draftOnline()}
+function dropDraft(){try{localStorage.removeItem(DK)}catch(e){}draftOnline(1)}
 async function closeSession(){
   syncDraft();
   if(draftChanged()&&!(await ask('Close without saving? What you typed in this workout will be lost.','Discard')))return;
@@ -830,9 +905,12 @@ async function closeSession(){
 let guard=false;try{guard=!!(history.state&&history.state.cb)}catch(e){}
 const openTop=()=>['ask','pick','sheet'].find(id=>!$('#'+id).hidden);
 function armBack(){if(!guard&&(openTop()||S.view!=='today'))try{history.pushState({cb:1},'');guard=true}catch(e){}}
+/* something typed in a form that was not saved */
+const formDirty=()=>{const f=$('#sheet form');return!!f&&!$('#sheet').hidden&&f.id!=='pf'&&[...f.elements].some(e=>e.type==='checkbox'?e.checked!==e.defaultChecked:e.tagName==='SELECT'?e.selectedIndex!==Math.max(0,[...e.options].findIndex(o=>o.defaultSelected)):'defaultValue'in e&&e.value!==e.defaultValue)};
+async function closeSheet(){if(draft)return closeSession();if(formDirty()&&!(await ask('Close without saving? What you typed will be lost.','Discard')))return;closeLayer('sheet')}
 function closeTop(){
   const id=openTop();if(!id)return false;
-  if(id==='sheet'&&draft){closeSession();return true}
+  if(id==='sheet'){closeSheet();return true}
   if(id==='ask'&&askResolve){askResolve(false);askResolve=null}
   closeLayer(id);if(id==='pick')rerenderSession();return true;
 }
@@ -856,16 +934,18 @@ function render(){armBack();
   if(S.view==='exercises')return vEx(m);
   if(S.view==='tools')return vTools(m);
   if(S.view==='client'&&!client(S.client)){S.view='clients';return vClients(m)}
+  const key=S.view+(S.view==='client'?S.client:''),op=m.dataset.key===key?[...m.querySelectorAll('details[open]')].map(x=>x.dataset.k):[];m.dataset.key=key;
   m.dataset.v=S.view;
   m.innerHTML=S.view==='today'?vToday():S.view==='client'?vClient():vCal();
+  op.forEach(k=>{const e=m.querySelector(`details[data-k="${k}"]`);if(e)e.open=true});
   drawCharts();
 }
 const moreBtn=(k,n,w)=>`<button class="link" data-a="more" data-k="${k}">${S[k]?'Show fewer':'Show all '+n+' '+w}</button>`;
 function sRow(s,showDate){
   const n=(s.ex||[]).length;
   const sum=n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):(s.notes||'No exercises yet');
-  const st=s.status==='done'?'done':s.date<today()?'late':'plan';
-  return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${s.status==='done'?'done':'plan'}">${s.status==='done'?'Done':st==='late'?'Not done':'Planned'}</span></button>`;
+  const st=!isPlan(s)?s.status:s.date<today()?'late':'plan';
+  return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':'Planned'}</span></button>`;
 }
 function vToday(){
   const t=today();
@@ -877,24 +957,29 @@ function vToday(){
   const recent=D.sessions.filter(s=>s.status==='done'&&s.date<t).sort(byDate).reverse().slice(0,5);
   const hr=new Date().getHours(),hi=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const nowT=pad(new Date().getHours())+':'+pad(new Date().getMinutes());
-  const up=tod.find(s=>s.status!=='done'&&(!s.time||s.time>=nowT))||next.find(s=>s.status!=='done');
+  const up=tod.find(s=>isPlan(s)&&(!s.time||s.time>=nowT))||next.find(isPlan);
   let h=`<section class="hero">${PLATE}<p class="hi">${hi}, ${COACH_NAME}</p><h1>${esc(parse(t).toLocaleDateString(undefined,{weekday:'long'}))}</h1><p>${esc(parse(t).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}</p>
   <div class="stats"><div class="stat"><b>${tod.length?tod.filter(s=>s.status==='done').length+'/'+tod.length:0}</b><span>${tod.length?'sessions done today':'sessions today'}</span></div><div class="stat"><b>${wk}</b><span>workouts this week</span></div><div class="stat"><b>${active.length}</b><span>active clients</span></div></div>
-  ${up?`<button class="up" data-a="open-s" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">Open</span></button>`:''}</section>`;
+  ${up?`<button class="up" data-a="${up.date===t?'go-s':'open-s'}" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">${up.date===t?'Start':'Open'}</span></button>`:''}</section>`;
   if(!D.clients.length)return h+`<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Welcome</h2><p>Start by adding your first client. Then you can log their workouts, track their weight and put their sessions in your calendar.</p><button class="btn main big" data-a="new-c">Add your first client</button></div>`+backupCard();
   h+=`<div class="row"><button class="btn main big" data-a="log">Log a workout</button><button class="btn big" data-a="plan">Plan a session</button></div>`;
   if(backupDue())h+=`<button class="nudge" data-a="bk-dl"><b>Back up your data</b><span>${lastBackup()?'Last backup '+esc(ago(lastBackup())):'No backup yet'}. Tap to download one now.</span></button>`;
-  h+=`<h2>Today${tod.length?` <span class="n">${tod.length}</span>`:''}</h2>`+(tod.length?`<div class="list">${tod.map(s=>sRow(s)).join('')}</div>`:'<p class="empty">Nothing in the calendar today.</p>');
-  const missed=D.sessions.filter(s=>s.status!=='done'&&s.date<t&&s.date>=addDays(t,-30)).sort(byDate).reverse();
-  if(missed.length)h+=`<h2>Not marked done <span class="n">${missed.length}</span></h2><p class="sub">Planned sessions from the past. Open one to log it or delete it.</p><div class="list">${missed.slice(0,6).map(s=>sRow(s,1)).join('')}</div>`;
-  h+=`<h2>Next 7 days${next.length?` <span class="n">${next.length}</span>`:''}</h2>`+(next.length?`<div class="list">${next.slice(0,S.moreN?999:6).map((s,i,l)=>(i&&l[i-1].date===s.date?'':`<p class="dayh">${s.date===addDays(t,1)?'Tomorrow':esc(nice(s.date))}</p>`)+sRow(s)).join('')}</div>${next.length>6?moreBtn('moreN',next.length,'sessions'):''}`:'<p class="empty">No sessions planned this week. Use Plan a session or the Calendar tab.</p>');
+  h+=`<h2>Today${tod.length?` <span class="n">${tod.length}</span>`:''}</h2>`+(tod.length?(()=>{const l=tod.filter(isPlan),d=tod.filter(s=>!isPlan(s)),row=l=>`<div class="list">${l.map(s=>sRow(s)).join('')}</div>`;
+    /* what is still to do comes first; finished sessions fold away when there are several */
+    return(l.length?row(l):'')+(!d.length?'':!l.length||d.length<3?`<div${l.length?' style="margin-top:8px"':''}>${row(d)}</div>`:`<details class="fold" data-k="done"><summary>${d.length} finished</summary>${row(d)}</details>`)})():'<p class="empty">Nothing in the calendar today.</p>');
+  const missed=D.sessions.filter(s=>isPlan(s)&&s.date<t&&s.date>=addDays(t,-30)).sort(byDate).reverse();
+  if(missed.length)h+=`<h2>Not marked done <span class="n">${missed.length}</span></h2><p class="sub">Planned sessions from the past. Open one to log it, or mark it as missed.</p><div class="list">${missed.slice(0,6).map(s=>sRow(s,1)).join('')}</div>`;
+  const bday=active.filter(c=>c.bd&&c.bd.slice(5)===t.slice(5));
+  if(bday.length)h+=`<h2>Birthday today</h2><div class="list">${bday.map(c=>`<div class="srow">${avatar(c.name)}<span class="w"><b>${esc(c.name)}</b><span>${age(c.bd)!=null?'Turns '+age(c.bd):''}</span></span>${sendBtn(c,`Happy birthday ${first(c.name)}! 🎉\n${COACH_NAME}`,'Send wishes').replace('btn wide','btn small')}</div>`).join('')}</div>`;
+  const rd=remindDay();
+  h+=`<h2>Next 7 days${next.length?` <span class="n">${next.length}</span>`:''}</h2>`+(next.length?`<div class="list">${next.slice(0,S.moreN?999:6).map((s,i,l)=>(i&&l[i-1].date===s.date?'':`<p class="dayh">${s.date===addDays(t,1)?'Tomorrow':esc(nice(s.date))}</p>`)+sRow(s)).join('')}</div>${next.length>6?moreBtn('moreN',next.length,'sessions'):''}${rd?`<button class="btn wide" data-a="remind">Send reminders for ${rd.d===t?'today':'tomorrow'} (${rd.l.filter(s=>!s.rem).length} to send)</button>`:''}`:'<p class="empty">No sessions planned this week. Use Plan a session or the Calendar tab.</p>');
   const since=c=>c.start||(c.created?ymd(new Date(c.created)):'');
   const idle=active.map(c=>({c,l:lastDone(c.id)})).filter(x=>x.l?x.l.date<=addDays(t,-14):since(x.c)&&since(x.c)<=addDays(t,-7)).sort((a,b)=>(a.l?.date||'').localeCompare(b.l?.date||''));
   if(idle.length)h+=`<h2>Needs attention <span class="n">${idle.length}</span></h2><p class="sub">Active clients with no workout in the last 2 weeks, or none yet after a week.</p><div class="list">${idle.slice(0,8).map(({c,l})=>`<button class="srow" data-a="open-c" data-id="${esc(c.id)}">${avatar(c.name)}<span class="w"><b>${esc(c.name)}</b><span>${l?'Last trained '+esc(ago(l.date)):'No workouts yet'}</span></span><span class="pill plan">Check in</span></button>`).join('')}</div>`;
   if(recent.length)h+=`<h2>Recently trained</h2><div class="list">${recent.map(s=>sRow(s,1)).join('')}</div>`;
   return h+backupCard();
 }
-function lastBackup(){try{return localStorage.getItem(LS+'-bk')}catch(e){return null}}
+const lastBackup=()=>[conf().bk,oldSet('bk')].filter(Boolean).sort().at(-1)||null;
 function backupDue(){if(mode!=='local'||!D.clients.length)return false;/* online data needs no reminder */const l=lastBackup();return!l||l<=addDays(today(),-7)}
 function backupCard(){
   const last=lastBackup();
@@ -902,14 +987,14 @@ function backupCard(){
   <p class="pct" style="margin:-4px 0 12px">${last?'Last backup: '+esc(niceY(last))+(backupDue()?' · time for a new one':''):'No backup yet'}</p>
   <div class="row"><button class="btn main" data-a="bk-dl">Download backup</button><label class="btn" style="display:inline-flex;align-items:center">Restore backup<input id="bk-in" type="file" accept=".json,application/json" hidden></label></div></div>
   ${mode==='fb'&&trash().length?`<button class="link" data-a="trash">Recently deleted (${trash().length})</button>`:''}
-  ${mode==='fb'&&fbUser?`<h2>Account</h2><div class="card acct"><span>${COACH?'Signed in on this device':'Signed in as <b>'+esc(fbUser.email||'')+'</b>'}</span><button class="btn small" data-a="sign-out">Sign out</button></div>`:''}`;
+  ${mode==='fb'&&fbUser?`<h2>Account</h2><div class="card acct"><span>${COACH?'Signed in on this device':'Signed in as <b>'+esc(fbUser.email||'')+'</b>'}</span><span class="row"><button class="btn small" data-a="pw-form">Change password</button><button class="btn small" data-a="sign-out">Sign out</button></span></div>`:''}`;
 }
 async function downloadBackup(){
-  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:D},(k,v)=>k==='u'&&v&&typeof v==='object'?undefined:v,1),name='coach-book-backup-'+today()+'.json';
+  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:{...D,settings:D.settings.filter(x=>x.id==='main')}},(k,v)=>k==='u'&&v&&typeof v==='object'?undefined:v,1),name='coach-book-backup-'+today()+'.json';
   const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
   if(dl){try{await dl.save({filename:name,data:new Blob([text],{type:'application/json'})})}catch(e){toast('Backup not saved');return}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-  try{localStorage.setItem(LS+'-bk',today())}catch(e){}
+  setConf('bk',today());
   render();toast('Backup downloaded');
 }
 async function restoreBackup(file){
@@ -921,14 +1006,14 @@ async function restoreBackup(file){
       if(!navigator.onLine){toast('Connect to the internet to restore a backup.');return}
       const items=[],keep={};
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[]))if(r&&r.id){keep[c].add(String(r.id));items.push([c,r])}}
-      for(const c of COLS)for(const r of D[c])if(!keep[c].has(String(r.id)))items.push([c,{id:r.id},1]);
+      for(const c of MUST)for(const r of D[c])if(!keep[c].has(String(r.id)))items.push([c,{id:r.id},1]);
       await fbBulk(items,'Restoring…');
     }else if(online()){
       /* write every record of the backup, then remove online records that are not in it */
       const keep={};let n=0,total=COLS.reduce((t,c)=>t+(Array.isArray(d[c])?d[c].length:0),0);
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[])){if(!r||!r.id)continue;keep[c].add(r.id);if(!(await put(c,r)))throw 1;if(++n%10===0)toast('Restoring… '+n+' of '+total)}}
-      for(const c of COLS)for(const r of D[c].slice())if(!keep[c].has(r.id))await del(c,r.id);
-    }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:[]);saveLocal();refresh()}
+      for(const c of MUST)for(const r of D[c].slice())if(!keep[c].has(r.id))await del(c,r.id);
+    }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:c==='settings'?D[c]:[]);saveLocal();refresh()}
     toast('Backup restored');
   }catch(e){console.error(e);toast(e===1||e&&e.code?'Restore stopped. Try again.':'That file is not a backup from this app')}
 }
@@ -942,8 +1027,7 @@ function vClients(m){
     $('#cq').value=S.cq;
   }
   $('#csort').innerHTML=[['name','A–Z'],['recent','Last trained'],['idle','Not seen longest'],['progress','Closest to goal']].map(([k,l])=>`<button data-a="csort" data-k="${k}" aria-pressed="${S.csort===k}">${l}</button>`).join('');
-  const q=S.cq.trim().toLowerCase();
-  const match=c=>!q||[c.name,c.phone,c.goal].some(v=>String(v||'').toLowerCase().includes(q));
+  const find=finder(S.cq),match=c=>find([c.name,c.phone,c.goal].join(' '),c.phone);
   const ld={},pc={};D.clients.forEach(c=>{ld[c.id]=lastDone(c.id)?.date||'';pc[c.id]=weightInfo(c).pct??-1});
   const byName=(a,b)=>(a.name||'').localeCompare(b.name||'');
   const sorter={name:byName,recent:(a,b)=>ld[b.id].localeCompare(ld[a.id])||byName(a,b),idle:(a,b)=>ld[a.id].localeCompare(ld[b.id])||byName(a,b),progress:(a,b)=>pc[b.id]-pc[a.id]||byName(a,b)}[S.csort]||byName;
@@ -970,9 +1054,9 @@ function vClient(){
   <div class="hb"><button class="btn small" data-a="edit-c">Edit profile</button>${tel?`<a class="btn small" href="tel:${esc(tel)}">Call</a><a class="btn small" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></div>
   ${w.pct!=null?`<div class="ring" role="img" aria-label="${w.pct.toFixed(0)}% to goal weight"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ff4a1c" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(314.16*w.pct/100).toFixed(1)} 314.16"/></svg><div><b>${w.pct.toFixed(0)}%</b><span>to goal</span></div></div>`:''}</section>
   <div class="row" style="margin-top:16px"><button class="btn main big" data-a="log-c">Log workout</button>${ld&&(ld.ex||[]).length?'<button class="btn big" data-a="repeat">Repeat last workout</button>':''}</div>
-  <div class="mini"><div><b>${done.length}</b><span>workouts</span></div><div><b>${done.filter(s=>s.date>=addDays(today(),-30)).length}</b><span>last 30 days</span></div><div><b>${ld?Math.max(0,Math.round((parse(today())-parse(ld.date))/864e5)):'–'}</b><span>days ago</span></div><div><b>${ss.filter(s=>s.status!=='done'&&s.date>=today()).length}</b><span>planned</span></div></div>
+  <div class="mini"><div><b>${done.length}</b><span>workouts</span></div><div><b>${done.filter(s=>s.date>=addDays(today(),-30)).length}</b><span>last 30 days</span></div><div><b>${ld?Math.max(0,Math.round((parse(today())-parse(ld.date))/864e5)):'–'}</b><span>days ago</span></div><div><b>${ss.filter(s=>isPlan(s)&&s.date>=today()).length}</b><span>planned</span></div></div>
   <div class="row" style="margin-top:10px"><button class="btn small" data-a="plan-c">+ Plan session</button><button class="btn small" data-a="share-c">Share progress</button></div>`;
-  h+=care(c)+weeksCard(done);
+  h+=care(c)+weeksCard(done,ss.filter(s=>s.status==='missed'&&s.date>=addDays(today(),-84)).length);
   h+=`<h2>Weight</h2><div class="card">`;
   if(w.start==null&&!w.w.length)h+=`<p style="margin-top:0">No weight yet. Add a starting weight and a goal to see progress.</p><button class="btn main" data-a="weigh">+ Add weight</button>`;
   else{
@@ -982,7 +1066,7 @@ function vClient(){
     if(B!=null)h+=`<p class="pct" style="margin:8px 0 0"><span>BMI <b>${fmt(B)}</b> · ${bmiLabel(B)}</span><span>Height ${fmt(num(c.h))} cm</span></p>`;
     if(w.w.length+(num(c.sw)!=null?1:0)>=2)h+=`<svg class="wchart" data-c="${esc(c.id)}" role="img" aria-label="Weight over time"></svg>`;
     h+=`<div class="row" style="margin-top:14px"><button class="btn main small" data-a="weigh">+ Log weight</button></div>`;
-    if(w.w.length)h+=`<details><summary>Weight history (${w.w.length})</summary>${w.w.slice().reverse().map(x=>`<div class="wlog"><span>${esc(niceY(x.date))}</span><b>${fmt(num(x.kg))} kg</b><button class="rm" data-a="del-w" data-id="${esc(x.id)}" aria-label="Delete this weight">×</button></div>`).join('')}</details>`;
+    if(w.w.length)h+=`<details data-k="w"><summary>Weight history (${w.w.length})</summary>${w.w.slice().reverse().map(x=>`<div class="wlog"><button class="ed" data-a="edit-w" data-id="${esc(x.id)}" aria-label="Edit ${esc(niceY(x.date))}, ${fmt(num(x.kg))} kg"><span>${esc(niceY(x.date))}</span><b>${fmt(num(x.kg))} kg</b></button><button class="rm" data-a="del-w" data-id="${esc(x.id)}" aria-label="Delete this weight">×</button></div>`).join('')}</details>`;
   }
   h+=`</div>`;
   h+=`<h2>Exercise progress</h2>`+(xp.length?`<div class="card">${xp.slice(0,S.moreX?999:5).map(x=>{
@@ -994,14 +1078,14 @@ function vClient(){
   return h;
 }
 /* one block per workout, last 12 weeks */
-function weeksCard(done){
+function weeksCard(done,miss){
   if(done.length<2)return'';
   const t=today(),w0=addDays(t,-dow(t)-77),n=Array(12).fill(0);
   done.forEach(s=>{if(s.date>=w0&&s.date<=t)n[Math.floor(Math.round((parse(s.date)-parse(w0))/864e5)/7)]++});
   const past=n.slice(0,11),from=past.findIndex(x=>x),av=from<0?0:past.slice(from).reduce((a,b)=>a+b,0)/(11-from);
   let run=0;for(let i=n[11]?11:10;i>=0&&n[i];i--)run++;
   return `<h2>Consistency</h2><div class="card"><div class="weeks" role="img" aria-label="Workouts per week, last 12 weeks: ${n.join(', ')}">${n.map(x=>`<div>${'<i></i>'.repeat(Math.min(x,7))}</div>`).join('')}</div>
-  <div class="pct"><span>12 weeks ago</span><span>This week: <b>${n[11]}</b></span></div><p class="pct" style="margin:8px 0 0"><span>Average <b>${fmt(av)}</b> a week</span><span>${run>1?`<b>${run} weeks</b> in a row`:''}</span></p></div>`;
+  <div class="pct"><span>12 weeks ago</span><span>This week: <b>${n[11]}</b></span></div><p class="pct" style="margin:8px 0 0"><span>Average <b>${fmt(av)}</b> a week</span><span>${run>1?`<b>${run} weeks</b> in a row`:''}</span></p>${miss?`<p class="pct" style="margin:8px 0 0"><span>Missed <b>${miss}</b> session${miss>1?'s':''}</span></p>`:''}</div>`;
 }
 function exHist(n){
   const c=client(S.client);if(!c)return;
@@ -1026,20 +1110,21 @@ function measureCard(c){
   }).join('');
   h+=`<div class="mrow mh"><span></span><span>${esc(niceY(first.date))}</span><span>${esc(niceY(last.date))}</span><span>Change</span></div>${rows}
   <div class="row" style="margin-top:14px"><button class="btn main small" data-a="measure">+ Log measurements</button></div>
-  <details><summary>Measurement history (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="wlog"><span>${esc(niceY(m.date))}<br><small>${esc(MF.filter(([k])=>num(m[k])!=null).map(([k,l,u])=>l+' '+fmt(num(m[k]))+(u==='%'?'%':'')).join(' · '))}</small></span><button class="rm" data-a="del-m" data-id="${esc(m.id)}" aria-label="Delete these measurements">×</button></div>`).join('')}</details></div>`;
+  <details data-k="m"><summary>Measurement history (${ms.length})</summary>${ms.slice().reverse().map(m=>`<div class="wlog"><button class="ed" data-a="edit-m" data-id="${esc(m.id)}"><span>${esc(niceY(m.date))}<br><small>${esc(MF.filter(([k])=>num(m[k])!=null).map(([k,l,u])=>l+' '+fmt(num(m[k]))+(u==='%'?'%':'')).join(' · '))}</small></span></button><button class="rm" data-a="del-m" data-id="${esc(m.id)}" aria-label="Delete these measurements">×</button></div>`).join('')}</details></div>`;
   return h;
 }
-function measureForm(){
-  const c=client(S.client),last=D.measures.filter(m=>m.clientId===c.id).sort(byDate).at(-1)||{};
+function measureForm(id){
+  const c=client(S.client),x=id&&D.measures.find(y=>y.id===id),last=D.measures.filter(m=>m.clientId===c.id).sort(byDate).at(-1)||{};
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">Measurements</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
-  <form id="mf"><label class="f">Date<input id="m_date" type="date" value="${today()}"></label>
-  <div class="two">${MF.map(([k,l,u],i)=>`<label class="f">${l} (${u})<input id="m_${k}" inputmode="decimal" placeholder="${last[k]!=null&&last[k]!==''?'last '+esc(fmt(num(last[k]))):''}"${i?'':' autofocus'}></label>`).join('')}</div>
+  <form id="mf" data-id="${esc(x?x.id:'')}"><label class="f">Date<input id="m_date" type="date" max="${today()}" value="${x?esc(x.date):today()}"></label>
+  <div class="two">${MF.map(([k,l,u],i)=>`<label class="f">${l} (${u}) <input id="m_${k}" inputmode="decimal" value="${x?esc(x[k]??''):''}" placeholder="${last[k]!=null&&last[k]!==''?'last '+esc(fmt(num(last[k]))):''}"${i?'':' autofocus'}></label>`).join('')}</div>
   <p class="pct" style="margin-top:0">Fill in only what you measured. Leave the rest empty.</p>
   <div class="foot"><button class="btn main" type="submit">Save</button></div></form>`);
 }
-async function saveMeasure(){
-  const m={id:uid(),clientId:S.client,date:$('#m_date').value||today()};let any=false;
-  MF.forEach(([k])=>{const v=num($('#m_'+k).value);if(v!=null){m[k]=v;any=true}});
+async function saveMeasure(f){
+  if(!okDate($('#m_date').value||today()))return;
+  const m={id:f.dataset.id||uid(),clientId:S.client,date:$('#m_date').value||today()};let any=false;
+  MF.forEach(([k])=>{const v=num($('#m_'+k).value);if(v!=null&&v>0){m[k]=v;any=true}});
   if(!any){toast('Type at least one measurement');return}
   if(await put('measures',m)){closeLayer('sheet');toast('Measurements saved')}
 }
@@ -1119,12 +1204,12 @@ function vCal(){
     const d=addDays(startD,i),dd=parse(d);
     if(i===35&&dd.getMonth()!==mo-1)break;
     const list=cnt[d]||[];
-    cells+=`<button class="day${dd.getMonth()!==mo-1?' out':''}${d===t?' now':''}" data-a="day" data-d="${d}" aria-pressed="${d===S.day}" aria-label="${esc(nice(d))}, ${list.length} sessions">${dd.getDate()}<span class="dots">${list.slice(0,4).map(s=>`<i${s.status==='done'?'':' class="p"'}></i>`).join('')}</span></button>`;
+    cells+=`<button class="day${dd.getMonth()!==mo-1?' out':''}${d===t?' now':''}" data-a="day" data-d="${d}" aria-pressed="${d===S.day}" aria-label="${esc(nice(d))}, ${list.length} sessions">${dd.getDate()}<span class="dots">${list.slice(0,4).map(s=>`<i${s.status==='done'?'':isPlan(s)?' class="p"':' class="m"'}></i>`).join('')}</span></button>`;
   }
   const dn=[];for(let i=0;i<7;i++)dn.push(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'narrow'}));
   const list=(cnt[S.day]||[]).sort(byDate);
   return `<div class="calw"><div class="calh"><button class="x" data-a="mon" data-n="-1" aria-label="Previous month">‹</button><h1>${esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</h1><button class="x" data-a="mon" data-n="1" aria-label="Next month">›</button></div>
-  <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div></div>
+  <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><b>${d.length}</b> done</span><span><b>${n(isPlan)}</b> planned</span><span><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
   <div class="chead" style="margin-top:22px;align-items:center"><h2 style="margin:0">${esc(nice(S.day))}</h2><button class="btn main small" data-a="plan-day">+ Session</button></div>
   <div class="list" style="margin-top:10px">${list.length?list.map(s=>sRow(s)).join(''):'<p class="empty">Nothing on this day.</p>'}</div>
   ${S.day!==t||S.month!==t.slice(0,7)?'<button class="link" data-a="cal-today">Back to today</button>':''}`;
@@ -1142,8 +1227,8 @@ function vEx(m){
   $('#eg').innerHTML=['All',...GROUPS].map(g=>`<button data-a="eg" data-g="${g}" aria-pressed="${S.eg===g}">${g}</button>`).join('');
   $('#ek').innerHTML=[['All','All equipment'],...Object.entries(KIND)].map(([k,l])=>`<button data-a="ek" data-k="${k}" aria-pressed="${S.ek===k}">${l}</button>`).join('');
   const use={};D.sessions.forEach(s=>(s.ex||[]).forEach(e=>use[e.n]=(use[e.n]||0)+1));
-  const q=S.eq.trim().toLowerCase();
-  const items=allEx().filter(e=>(S.eg==='All'||e.g===S.eg)&&(S.ek==='All'||e.k===S.ek)&&(!q||e.n.toLowerCase().includes(q)));
+  const find=finder(S.eq);
+  const items=allEx().filter(e=>(S.eg==='All'||e.g===S.eg)&&(S.ek==='All'||e.k===S.ek)&&find(e.n+' '+e.g));
   $('#ecount').textContent=items.length+' exercise'+(items.length===1?'':'s');
   $('#elist').innerHTML=GROUPS.map(g=>{const l=items.filter(e=>e.g===g);return l.length?`<div class="exg" style="--gc:${GC[g]}"><h2>${g}</h2>${l.map(e=>`<button class="exi" data-a="ex-info" data-n="${esc(e.n)}"><span><b>${esc(e.n)}</b><span>${KIND[e.k]||''}${e.own?' · yours':''}${use[e.n]?' · used '+use[e.n]+'×':''}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`:''}).join('')||'<p class="empty" style="margin-top:14px">Nothing found. Tap + Add your own exercise.</p>';
 }
@@ -1189,7 +1274,10 @@ async function saveTpl(){
 async function submitTpl(){
   const name=$('#t_name').value.trim();if(!name){toast('Add a name');return}
   const ex=draft.ex.map(e=>{const o={n:e.n,g:e.g,k:e.k,sets:e.sets.map(bare)};if(e.note)o.note=e.note;return o});
-  if(await put('templates',{id:uid(),name,ex})){closeLayer('ask');toast('Template saved')}
+  const same=D.templates.find(t=>plain(t.name)===plain(name));let tid=uid();
+  if(same){if(submitTpl.ok!==name){submitTpl.ok=name;toast('“'+same.name+'” exists. Tap Save again to replace it.',4000);return}tid=same.id}
+  submitTpl.ok='';
+  if(await put('templates',{id:tid,name,ex})){closeLayer('ask');toast('Template saved')}
 }
 
 /* ---------- tools ---------- */
@@ -1255,8 +1343,10 @@ function drawChart(svg){
 
 /* ---------- layers ---------- */
 let lastFocus=null;
-function openLayer(id,html){const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;l.hidden=false;armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector('button,input,select');f&&f.focus({preventScroll:true})}}
-function closeLayer(id){const l=$('#'+id);l.hidden=true;if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
+/* only the top window can be used, also with a keyboard or a screen reader */
+function lockBelow(){const o=['main','sheet','pick','ask'],t=openTop();o.forEach(id=>$('#'+id).inert=!!t&&o.indexOf(id)<o.indexOf(t));document.querySelectorAll('header.top,nav.tabs').forEach(e=>e.inert=!!t)}
+function openLayer(id,html){const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;l.hidden=false;lockBelow();armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector('button,input,select');f&&f.focus({preventScroll:true})}}
+function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
 let askResolve=null;
 function ask(msg,yes){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button><button class="btn main" data-a="ask-yes">${esc(yes||'Delete')}</button></div>`)})}
 /* several choices: resolves to the chosen value, or null on cancel */
@@ -1269,7 +1359,7 @@ let actx=null;
 function unlockAudio(){try{if(!actx){const A=window.AudioContext||window.webkitAudioContext;actx=new A()}actx.resume&&actx.resume()}catch(e){}}
 function beep(){try{const a=actx;if(!a)return;[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)})}catch(e){}}
 function startRest(sec){unlockAudio();rest.end=Date.now()+sec*1000;clearInterval(rest.iv);rest.iv=setInterval(tickRest,250);tickRest()}
-const restPref=()=>{try{const v=localStorage.getItem(LS+'-rest');return v==null?90:+v}catch(e){return 90}};
+const restPref=()=>{const v=conf().rest??oldSet('rest');return v==null?90:+v};
 function stopRest(){clearInterval(rest.iv);rest.iv=null;$('#timer').hidden=true}
 function tickRest(){
   const left=Math.ceil((rest.end-Date.now())/1000),el=$('#timer');el.hidden=false;
@@ -1298,25 +1388,29 @@ function clientForm(c){
 async function saveClient(f){
   const id=f.dataset.id,old=id?client(id):{};
   const name=$('#c_name').value.trim();if(!name){toast('Add a name');return}
+  const twin=!id&&D.clients.find(x=>plain(x.name).trim()===plain(name));
+  if(twin&&!(await ask('You already have a client named '+twin.name+'. Add another one?','Add anyway')))return;
   const c={...old,id:id||uid(),name,phone:$('#c_phone').value.trim(),goal:$('#c_goal').value,sw:num($('#c_sw').value),tw:num($('#c_tw').value),start:$('#c_start').value,h:num($('#c_h').value),bd:$('#c_bd').value,notes:$('#c_notes').value.trim(),off:id?$('#c_off').checked:false,created:old.created||Date.now()};
   if(await put('clients',c)){closeLayer('sheet');S.view='client';S.client=c.id;render();scrollTo(0,0);toast(id?'Saved':'Client added')}
 }
 
 /* ---------- weight form ---------- */
-function weightForm(){
-  const c=client(S.client),w=weightInfo(c);
-  openLayer('sheet',`<div class="ph"><h2 id="sheetT">Log weight</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
-  <form id="wf"><div class="two"><label class="f">Date<input id="w_d" type="date" value="${today()}"></label>
-  <label class="f">Weight (kg)<input id="w_kg" inputmode="decimal" placeholder="${w.cur!=null?fmt(w.cur):'e.g. 85'}" autofocus></label></div>
+const okDate=d=>{if(d<=today())return true;toast('That date is in the future');return false};
+function weightForm(id){
+  const c=client(S.client),w=weightInfo(c),x=id&&D.weights.find(y=>y.id===id);
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${x?'Edit weight':'Log weight'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  <form id="wf" data-id="${esc(x?x.id:'')}"><div class="two"><label class="f">Date<input id="w_d" type="date" max="${today()}" value="${x?esc(x.date):today()}"></label>
+  <label class="f">Weight (kg)<input id="w_kg" inputmode="decimal" value="${x?esc(x.kg):''}" placeholder="${w.cur!=null?fmt(w.cur):'e.g. 85'}" autofocus></label></div>
   ${num(c.sw)==null?'<p class="pct" style="margin-top:0">This is the first weight, so it also becomes the starting (before) weight.</p>':''}
   <div class="foot"><button class="btn main" type="submit">Save weight</button></div></form>`);
 }
-async function saveWeight(){
+async function saveWeight(f){
   const kg=num($('#w_kg').value),d=$('#w_d').value||today();
-  if(kg==null){toast('Type the weight in kg');return}
+  if(kg==null||kg<20||kg>400){toast('Type the weight in kg, for example 85');return}
+  if(!okDate(d))return;
   const c=client(S.client);
   if(num(c.sw)==null)await put('clients',{...c,sw:kg,start:c.start||d});
-  if(await put('weights',{id:uid(),clientId:c.id,date:d,kg})){closeLayer('sheet');toast('Weight saved')}
+  if(await put('weights',{id:f.dataset.id||uid(),clientId:c.id,date:d,kg})){closeLayer('sheet');toast('Weight saved')}
 }
 
 /* ---------- session editor ---------- */
@@ -1328,13 +1422,13 @@ function blankSets(k,prev){
 }
 function newSession(o){
   const ids=D.clients.filter(c=>!c.off);
-  openSession({id:null,clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
+  openSession({id:null,nid:uid(),clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
 }
 function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;draftOrig=restored?'':JSON.stringify(draft);sessionSheet();stayAwake()}
 /* keep the screen on while a workout is being logged */
 let wake=null;
 async function stayAwake(){try{if(draft&&draft.live&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null);if(!draft)wake.release()}}catch(e){}}
-document.addEventListener('visibilitychange',stayAwake);
+document.addEventListener('visibilitychange',()=>{stayAwake();if(document.visibilityState==='hidden'){if(draft){syncDraft();draftOnline(1)}}else newDay()});
 function sessionSheet(){
   const d=draft,isNew=!d.id;
   const opts=D.clients.filter(c=>!c.off||c.id===d.clientId).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1357,27 +1451,42 @@ function sessionSheet(){
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isNew?(d.status==='done'?'Log workout':'Plan session'):'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${care(c)}
   <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p>
-  <div class="seg" role="group" aria-label="Status"><button type="button" data-a="st" data-s="done" aria-pressed="${d.status==='done'}">Done</button><button type="button" data-a="st" data-s="planned" aria-pressed="${d.status!=='done'}">Planned</button></div>
-  ${isNew&&d.status!=='done'?`<label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time and exercises.</p>`:''}`:''}
-  ${!isNew&&d.status!=='done'&&d.date<=addDays(today(),1)?'<button type="button" class="btn main big wide" data-a="start-s" style="margin:0 0 10px">Start workout</button>':''}
+  <div class="seg${isNew?'':' three'}" role="group" aria-label="Status"><button type="button" data-a="st" data-s="done" aria-pressed="${d.status==='done'}">Done</button><button type="button" data-a="st" data-s="planned" aria-pressed="${isPlan(d)}">Planned</button>${isNew?'':`<button type="button" data-a="st" data-s="missed" aria-pressed="${d.status==='missed'}">Missed</button>`}</div>
+  ${isNew&&isPlan(d)?`<label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time and exercises.</p>`:''}`:''}
+  ${!isNew&&isPlan(d)&&d.date<=addDays(today(),1)?'<button type="button" class="btn main big wide" data-a="start-s" style="margin:0 0 10px">Start workout</button>':''}
   <h2 style="font-size:18px;margin:6px 0 10px">Exercises${d.ex.length?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
   ${live&&all.length?`<div class="bar lp" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${ticked}"><i style="width:${ticked/all.length*100}%"></i></div>${ticked?'':'<p class="note1">Tap a set number when it is done. The rest timer starts by itself.</p>'}`:''}
   ${exHtml||'<p class="empty" style="margin-bottom:10px">No exercises yet. Add them one by one, start from a template, or copy the last workout.</p>'}
   <div class="row"><button type="button" class="btn main" data-a="pick" style="flex:1 1 100%">+ Add exercise</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${!d.ex.length&&lastW?`<button type="button" class="btn" data-a="copy-last" style="flex:1">Copy last workout</button>`:''}${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>
   ${d.status==='done'&&d.ex.length?`<div class="timerbar"><span>Rest after each set</span>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${restPref()===x}">${!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' min'}</button>`).join('')}</div>`:''}
   <label class="f" style="margin-top:14px">Notes<textarea id="s_notes" placeholder="How it went, pain, energy…">${esc(d.notes||'')}</textarea></label>
-  ${saved&&c?(d.status==='done'?sendBtn(c,workoutText(saved),'Send workout to '+first(c.name)):d.date>=today()?sendBtn(c,remindText(c,saved),'Send a reminder to '+first(c.name)):''):''}
+  ${saved&&c?(d.status==='done'?sendBtn(c,workoutText(saved),'Send workout to '+first(c.name)):isPlan(d)&&d.date>=today()?sendBtn(c,remindText(c,saved),'Send a reminder to '+first(c.name)):''):''}
   <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-s">Delete</button>'}<button type="button" class="btn main" data-a="save-s">Save</button></div>`);
+}
+/* a planned session becomes a live workout, with last time's numbers */
+function startPlanned(){
+  draft.status='done';draft.live=true;if(draft.date>today()){draft.date=today();toast('Moved to today')}
+      draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(!e.note&&l&&l.e.note)e.note=l.e.note}});rerenderSession();$('#sheet .panel').scrollTop=0;stayAwake();
 }
 /* ---------- planning ---------- */
 const repDays=d=>d.days&&d.days.length?d.days:[dow(d.date||today())];
 function repDates(d){const o=[],st=d.date||today(),w=repDays(d);for(let i=0;i<(d.rep||0)*7;i++){const x=addDays(st,i);if(w.includes(dow(x)))o.push(x)}return o}
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 function clash(d){
-  if(d.status==='done'||!d.time||!d.date)return'';
-  const l=D.sessions.filter(s=>s.id!==d.id&&s.date===d.date&&s.time===d.time&&s.clientId!==d.clientId);
-  return l.length?'Also booked at '+d.time+': '+l.map(s=>cname(s.clientId)).join(', '):'';
+  if(!isPlan(d)||!d.time||!d.date)return'';
+  const on=new Set(!d.id&&d.rep?repDates(d):[d.date]);
+  const l=D.sessions.filter(s=>s.id!==d.id&&s.time&&s.status!=='missed'&&on.has(s.date)&&s.clientId!==d.clientId&&Math.abs(mins(s.time)-mins(d.time))<60).sort(byDate);
+  return l.length?'Less than an hour from '+[...new Set(l.slice(0,3).map(s=>cname(s.clientId)+' ('+(on.size>1?nice(s.date)+', ':'')+s.time+')'))].join(', ')+(l.length>3?' and '+(l.length-3)+' more':''):'';
 }
 function showClash(){const e=$('#s_clash');if(e&&draft){e.textContent=clash(draft);e.hidden=!e.textContent}}
+/* ---------- reminders ---------- */
+const remindDay=()=>[addDays(today(),1),today()].map(d=>({d,l:D.sessions.filter(s=>s.date===d&&isPlan(s)&&client(s.clientId)).sort(byDate)})).find(x=>x.l.length);
+function remindSheet(){
+  const x=remindDay();if(!x)return;
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">Reminders</h2><button class="x" data-a="close" aria-label="Close">×</button></div><p class="sub" style="margin-top:0">${x.d===today()?'Today':'Tomorrow'}, ${esc(nice(x.d))}. Tap Send, then send the message in WhatsApp.</p>
+  <div class="card" style="padding:4px 14px">${x.l.map(s=>{const c=client(s.clientId),w=waNum(c.phone);return`<div class="hrow"><span><b>${esc(c.name)}</b><span>${esc(s.time||'No time')}${w?'':' · no phone number'}</span></span>${w?`<a class="btn small${s.rem?'':' main'}" data-a="reminded" data-id="${esc(s.id)}" href="https://wa.me/${esc(w)}?text=${encodeURIComponent(remindText(c,s))}" target="_blank" rel="noopener" aria-label="Send reminder to ${esc(c.name)}">${s.rem?'Sent ✓':'Send'}</a>`:''}</div>`}).join('')}</div>
+  <div class="foot"><button class="btn main" data-a="close">Close</button></div>`);
+}
 /* ---------- messages to the client ---------- */
 const sendBtn=(c,t,label)=>waNum(c.phone)?`<a class="btn wide" href="https://wa.me/${esc(waNum(c.phone))}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${esc(label)}</a>`:`<button type="button" class="btn wide" data-a="send-t" data-t="${esc(t)}">${esc(label)}</button>`;
 function workoutText(s){
@@ -1415,6 +1524,7 @@ async function saveSession(){
   syncDraft();const d=draft;
   if(!d.clientId){toast('Choose a client');return}
   if(!d.date){toast('Choose a date');return}
+  if(d.status==='done'&&d.date>today()){toast('That date is in the future. Choose Planned, or change the date.',4000);return}
   /* some sets ticked, others not: were they really done? */
   const live=d.live&&d.status==='done',sets=d.ex.flatMap(e=>e.sets),tk=sets.filter(s=>s.ok&&filled(s)).length;
   let only=false;
@@ -1425,14 +1535,21 @@ async function saveSession(){
   const ex=d.ex.filter(e=>!only||e.sets.some(s=>s.ok&&filled(s))).map(e=>{const o={n:e.n,g:e.g,k:e.k,sets:e.sets.filter(s=>filled(s)&&(!only||s.ok)).map(bare).map(s=>{const o={};for(const k in s)o[k]=String(s[k]??'').trim();return o})};const nt=String(e.note||'').trim();if(nt)o.note=nt;return o});
   const base={clientId:d.clientId,date:d.date,time:d.time||'',status:d.status,ex,notes:(d.notes||'').trim()};
   if(d.series)base.series=d.series;
-  const isNew=!d.id,n=isNew&&d.status!=='done'?(d.rep||0):0;
+  const was=d.id&&D.sessions.find(s=>s.id===d.id);let more=[];
+  if(was&&was.rem&&was.date===base.date&&(was.time||'')===base.time)base.rem=1;
+  if(was&&d.series&&isPlan(d)&&isPlan(was)&&(was.date!==base.date||(was.time||'')!==base.time||JSON.stringify(flat(was.ex||[]))!==JSON.stringify(flat(ex)))){
+    const wd=parse(was.date).toLocaleDateString(undefined,{weekday:'long'}),l=D.sessions.filter(s=>s.series===d.series&&isPlan(s)&&s.date>was.date&&dow(s.date)===dow(was.date));
+    if(l.length){const a=await choose('Change which sessions?',[['one','Only this one'],['all',`This and the next ${l.length} (${wd})`]]);if(!a||draft!==d)return;
+      if(a==='all'){const by=Math.round((parse(base.date)-parse(was.date))/864e5);more=l.map(s=>{const o={...s,date:addDays(s.date,by),time:base.time,ex};delete o.rem;delete o.u;return o})}}
+  }
+  const isNew=!d.id,n=isNew&&isPlan(d)?(d.rep||0):0;
   if(n>1)base.series=uid();
   /* new records: compare with the best before this session (only for done workouts) */
   const prs=d.status==='done'?ex.map(e=>{const old=bestFor(d.clientId,e.n,d.id);const now=Math.max(-1,...e.sets.map(s=>num(s.w)??-1));return old!=null&&now>old?e.n+' '+fmt(now)+' kg':null}).filter(Boolean):[];
-  const dates=n>1?repDates(d):[],rec={...base,id:d.id||uid()};
-  const ok=n>1?await putMany('sessions',dates.map(date=>({...base,id:uid(),date}))):await put('sessions',rec);
+  const dates=n>1?repDates(d):[],rec={...base,id:d.id||d.nid||uid()};
+  const ok=n>1?await putMany('sessions',dates.map(date=>({...base,id:uid(),date}))):more.length?await putMany('sessions',[rec,...more]):await put('sessions',rec);
   if(ok&&live&&tk){closeLayer('sheet');doneSheet(rec,prs);return}
-  if(ok){closeLayer('sheet');if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?dates.length+' sessions added':d.status==='done'?'Workout saved':'Session saved')}
+  if(ok){closeLayer('sheet');if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?dates.length+' sessions added':more.length?more.length+1+' sessions changed':d.status==='done'?'Workout saved':'Session saved')}
 }
 /* end of a live workout: what was done, records, and one tap to send it */
 function doneSheet(s,prs){
@@ -1443,11 +1560,10 @@ function doneSheet(s,prs){
   ${c?sendBtn(c,workoutText(s),'Send workout to '+first(c.name)):''}<div class="foot"><button class="btn main" data-a="ask-close" autofocus>Finish</button></div>`);
 }
 async function deleteSession(){
-  const d=draft,later=d.series?D.sessions.filter(s=>s.series===d.series&&s.id!==d.id&&s.date>d.date&&s.status!=='done'):[];
+  const d=draft,later=d.series?D.sessions.filter(s=>s.series===d.series&&s.id!==d.id&&s.date>d.date&&isPlan(s)):[];
   const c=later.length?await choose('Delete this session?',[['one','Only this one'],['all','This and the next '+later.length]]):(await ask('Delete this '+(d.status==='done'?'workout':'session')+'?'))?'one':null;
   if(!c)return;
-  await del('sessions',d.id);
-  if(c==='all')await delMany(later.map(s=>['sessions',s.id]));
+  await delMany([['sessions',d.id],...(c==='all'?later:[]).map(s=>['sessions',s.id])]);
   closeLayer('sheet');toast(c==='all'?(later.length+1)+' sessions deleted':'Deleted');
 }
 
@@ -1458,9 +1574,9 @@ function openPick(){S.pq='';openLayer('pick',`<div class="ph"><h2>Add exercises<
 function renderPick(){
   if(!draft)return;
   $('#pg').innerHTML=['All',...GROUPS].map(g=>`<button data-a="pg" data-g="${g}" aria-pressed="${S.pg===g}">${g}</button>`).join('');
-  const q=S.pq.trim().toLowerCase(),inD=new Set(draft.ex.map(e=>e.n));
+  const find=finder(S.pq),q=S.pq.trim().toLowerCase(),inD=new Set(draft.ex.map(e=>e.n));
   const done={};if(draft.clientId)D.sessions.forEach(s=>s.clientId===draft.clientId&&(s.ex||[]).forEach(e=>done[e.n]=1));
-  let items=allEx().filter(e=>(S.pg==='All'||e.g===S.pg)&&(!q||e.n.toLowerCase().includes(q)));
+  let items=allEx().filter(e=>(S.pg==='All'||e.g===S.pg)&&find(e.n+' '+e.g));
   const row=e=>`<button class="pk${inD.has(e.n)?' on':''}" data-a="pk" data-n="${esc(e.n)}"><span><b>${esc(e.n)}</b><span>${esc(e.g)} · ${KIND[e.k]||''}</span></span><span class="add">${inD.has(e.n)?'✓':'+'}</span></button>`;
   const fav=!q&&S.pg==='All'?items.filter(e=>done[e.n]):[];
   let h=fav.length?`<div class="exg"><h2>Done before by this client</h2>${fav.map(row).join('')}</div>`:'';
@@ -1486,13 +1602,13 @@ document.addEventListener('click',async ev=>{
   const nb=ev.target.closest('nav.tabs button');
   if(nb){S.view=nb.dataset.v;render();scrollTo(0,0);return}
   const layer=ev.target.classList&&ev.target.classList.contains('layer')?ev.target:null;
-  if(layer){if(layer.id==='sheet'&&draft){closeSession();return}if(layer.id==='ask'){askResolve&&askResolve(false);askResolve=null}closeLayer(layer.id);if(layer.id==='pick'&&draft)rerenderSession();return}
+  if(layer){if(layer.id==='sheet'){closeSheet();return}if(layer.id==='ask'){askResolve&&askResolve(false);askResolve=null}closeLayer(layer.id);if(layer.id==='pick'&&draft)rerenderSession();return}
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id;
   if($('#sheet').contains(b))syncDraft();
   switch(a){
     case'go':S.view=b.dataset.v;render();scrollTo(0,0);break;
-    case'close':if(draft)closeSession();else closeLayer('sheet');break;
+    case'close':closeSheet();break;
     case'new-c':clientForm();break;
     case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
@@ -1506,7 +1622,7 @@ document.addEventListener('click',async ev=>{
     case'repeat':{const l=lastDone(S.client);newSession({clientId:S.client,status:'done',ex:(l.ex||[]).map(e=>({...e,sets:(e.sets||[]).map(s=>({...s}))}))});break}
     case'plan-day':newSession({status:S.day<today()?'done':'planned',date:S.day});break;
     case'open-s':{const ss=D.sessions.find(s=>s.id===id);if(!ss)break;if(!$('#sheet').hidden&&!draft)closeLayer('sheet');openSession(ss);break}
-    case'st':draft.status=b.dataset.s;if(draft.status==='done'&&draft.date===today()&&!draft.id)draft.live=true;rerenderSession();break;
+    case'st':draft.status=b.dataset.s;if(draft.status!=='done')draft.live=false;if(draft.status==='done'&&draft.date===today()&&!draft.id)draft.live=true;rerenderSession();break;
     case'add-set':{const e=draft.ex[+b.dataset.ei],l=e.sets.at(-1);e.sets.push(l?bare(l):blankSets(e.k)[0]);rerenderSession();break}
     case'rm-set':draft.ex[+b.dataset.ei].sets.splice(+b.dataset.si,1);rerenderSession();break;
     case'rm-ex':draft.ex.splice(+b.dataset.ei,1);rerenderSession();break;
@@ -1527,7 +1643,7 @@ document.addEventListener('click',async ev=>{
     case'ask-no':askResolve&&askResolve(false);askResolve=null;closeLayer('ask');break;
     case'ask-close':closeLayer('ask');break;
     case'ask-pick':{const r=askResolve;askResolve=null;closeLayer('ask');r&&r(b.dataset.v);break}
-    case'csort':S.csort=b.dataset.k;vClients($('#main'));break;
+    case'csort':S.csort=b.dataset.k;setConf('sort',S.csort);vClients($('#main'));break;
     case'ek':S.ek=b.dataset.k;vEx($('#main'));break;
     case'ex-info':exInfo(b.dataset.n);break;
     case'ex-hist':exHist(b.dataset.n);break;
@@ -1544,15 +1660,14 @@ document.addEventListener('click',async ev=>{
     case'tpl-start':{const t=findTpl(id,b.dataset.name);if(t){closeLayer('ask');newSession({status:'done'});useTpl(t);rerenderSession()}break}
     case'tpl-save':saveTpl();break;
     case'tpl-del':if(await ask('Delete this template? Past workouts are not changed.')){await del('templates',id);toast('Template deleted')}break;
-    case'rest':{const x=+b.dataset.s;if(draft){try{localStorage.setItem(LS+'-rest',x)}catch(e){}rerenderSession()}x?startRest(x):stopRest();break}
+    case'rest':{const x=+b.dataset.s;if(draft){setConf('rest',x);rerenderSession()}x?startRest(x):stopRest();break}
     case'tick':{const e=draft.ex[+b.dataset.ei],st=e.sets[+b.dataset.si];
       if(!st.ok&&!filled(st)){toast('Type the numbers first');$(`#sheet input[data-ei="${b.dataset.ei}"][data-si="${b.dataset.si}"]`).focus();break}
       if(st.ok)delete st.ok;else{st.ok=true;if(restPref()&&e.k!=='k'&&draft.ex.some(x=>x.sets.some(s=>!s.ok)))startRest(restPref())}
       rerenderSession();break}
     case'bump':draft.ex[+b.dataset.ei].sets.forEach(x=>{const w=num(x.w);if(w>0&&!x.ok)x.w=String(Math.max(0,Math.round((w+ +b.dataset.n)*100)/100))});rerenderSession();break;
     case'rday':{const i=+b.dataset.d;let l=repDays(draft).slice();l=l.includes(i)?l.filter(x=>x!==i):[...l,i];if(!l.length){toast('Keep at least one day');break}draft.days=l;rerenderSession();break}
-    case'start-s':{draft.status='done';draft.live=true;if(draft.date>today()){draft.date=today();toast('Moved to today')}
-      draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(!e.note&&l&&l.e.note)e.note=l.e.note}});rerenderSession();$('#sheet .panel').scrollTop=0;stayAwake();break}
+    case'start-s':startPlanned();break;
     case'send-t':sendText(b.dataset.t);break;
     case'more':S[b.dataset.k]=!S[b.dataset.k];render();break;
     case'pic-share':sharePic();break;
@@ -1564,6 +1679,13 @@ document.addEventListener('click',async ev=>{
     case'pw-eye':{const i=$('#a_pass'),on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'Hide':'Show';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Hide password':'Show password');i.focus();break}
     case'sync-info':syncInfo();break;
     case'trash':trashSheet();break;
+    case'db-check':checkDb(b);break;
+    case'pw-form':pwForm();break;
+    case'remind':remindSheet();break;
+    case'reminded':{const x=D.sessions.find(s=>s.id===id);if(x&&!x.rem){await put('sessions',{...x,rem:1});if(!$('#sheet').hidden)remindSheet()}break}
+    case'edit-w':weightForm(id);break;
+    case'edit-m':measureForm(id);break;
+    case'go-s':{const x=D.sessions.find(s=>s.id===id);if(x){openSession(x);startPlanned()}break}
     case'undel':undelete(+b.dataset.t);break;
     case'sign-out':if(await ask(outN()?outN()+' change'+(outN()>1?'s are':' is')+' not online yet. Better to connect to the internet first. They stay on this phone until you sign in here again.':'Sign out on this device? Your data stays saved online.',outN()?'Sign out anyway':'Sign out')){S.view='today';await fb.auth.signOut()}break;
     case'bk-dl':downloadBackup();break;
@@ -1581,7 +1703,7 @@ document.addEventListener('input',e=>{
   else if(t.id&&t.id.startsWith('t_')&&t.id.slice(2) in TS&&S.view==='tools'){TS[t.id.slice(2)]=t.value;vTools($('#main'))}
 });
 document.addEventListener('change',e=>{if(e.target.id==='bk-in'){const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
-document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure();else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight(f);else if(f.id==='pf')savePw();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure(f);else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeTop();return}
   /* Enter jumps to the next box while typing a workout */
@@ -1597,9 +1719,19 @@ function afterLoad(){
   if(pendingDraft){openSession(pendingDraft);pendingDraft=null;return}
   /* bring back a workout that was being typed when the page closed (up to 2 days old) */
   let k=null;try{k=JSON.parse(localStorage.getItem(DK)||'null')}catch(e){}
+  if(k&&k.d&&(k.d.nid&&D.sessions.some(s=>s.id===k.d.nid)||k.d.id&&!D.sessions.some(s=>s.id===k.d.id))){dropDraft();k=null} /* already saved, or deleted, elsewhere */
   if(k&&k.d&&Date.now()-k.t<2*864e5&&$('#sheet').hidden&&(!k.d.clientId||client(k.d.clientId))){openSession(k.d,1);toast('Your unfinished workout is back. Save it when you are done.',4000)}
+  offerDraft();
 }
-$('#todayLbl').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+/* the app can stay open for days: move to the new day by itself */
+let dayWas=today();
+function newDay(){
+  const t=today(),e=document.activeElement;
+  if(t!==dayWas){if(S.day===dayWas){S.day=t;S.month=t.slice(0,7)}dayWas=t;dayLbl();if(loaded)refresh();return}
+  if(loaded&&S.view==='today'&&!openTop()&&!(e&&$('#main').contains(e)))render(); /* "Next up" and the greeting follow the clock */
+}
+setInterval(newDay,60000);
+const dayLbl=()=>$('#todayLbl').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});dayLbl();
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>{syncDraft();return{S,draft:draft&&!$('#sheet').hidden?draft:null}});
 function start(d){
