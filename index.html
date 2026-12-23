@@ -185,8 +185,8 @@ nav.tabs button[aria-current=page]{color:#fff;background:var(--brand)}
 <style>
 .layer{position:fixed;inset:0;background:rgba(10,10,12,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .layer[hidden]{display:none}
-.panel{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-@media(min-width:700px){.layer{align-items:center}.panel{border-radius:20px;max-height:90vh}}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:94%;overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.layer{align-items:center}.panel{border-radius:20px;max-height:90%}}
 .panel h2{margin:0 0 14px;font-size:32px}
 .exc .h b{font-family:var(--disp);font-size:21px;font-weight:700}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-18px;background:var(--bg);padding:6px 0 10px;margin-top:-6px;z-index:2}
@@ -334,6 +334,13 @@ h2 .n{font-family:Barlow,sans-serif;font-size:13px;font-weight:700;color:var(--m
 nav.tabs div{border:1px solid rgba(255,255,255,.08)}
 nav.tabs button[aria-current=page]{box-shadow:0 6px 16px -6px rgba(255,74,28,.9)}
 body.auth nav.tabs{display:none}
+/* the phone's keyboard is open: windows use only the part of the screen above it (--vt, --vh are set by fitKeys) */
+body.kb nav.tabs{display:none}
+body.kb .layer{top:var(--vt);bottom:auto;height:var(--vh);align-items:flex-end}
+body.kb .panel{max-height:calc(100% - 6px);padding-bottom:10px}
+body.kb .foot{bottom:-10px;margin-top:10px;padding:8px 0 6px}body.kb .foot .btn{min-height:46px}
+body.kb #timer{bottom:auto;top:calc(var(--vt) + 8px)}
+body.kb #toast,body.kb .layer:not([hidden])~#toast{bottom:auto;top:calc(var(--vt) + 12px)}
 .login h1{font-size:clamp(40px,10vw,56px)}.login p{max-width:34ch}
 .aerr{margin:-2px 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand) 12%,var(--panel));color:light-dark(#b8310f,#ff9a73);font-size:14px;font-weight:600}
 .aerr[hidden]{display:none}
@@ -1642,9 +1649,27 @@ function drawChart(svg){
 
 /* ---------- layers ---------- */
 let lastFocus=null;
+/* ---------- the phone's keyboard ----------
+   It covers the bottom of the page without telling it, so the visible part is measured here */
+const touch=()=>matchMedia('(pointer:coarse)').matches;
+const typing=e=>!!e&&(e.tagName==='TEXTAREA'||e.tagName==='INPUT'&&!/^(checkbox|radio|file|button)$/.test(e.type));
+function fitKeys(){
+  const v=window.visualViewport;if(!v)return;
+  const on=v.scale<1.05&&innerHeight-v.height>120&&(typing(document.activeElement)||document.body.classList.contains('kb')),st=document.documentElement.style;
+  if(on){st.setProperty('--vt',Math.max(0,v.offsetTop)+'px');st.setProperty('--vh',v.height+'px')}
+  document.body.classList.toggle('kb',on);if(on)showField();
+}
+/* the box being typed in stays between the top of the window and its buttons */
+function showField(){
+  const e=document.activeElement,p=typing(e)&&e.closest('.panel');if(!p)return;
+  const r=e.getBoundingClientRect(),b=p.getBoundingClientRect(),f=p.querySelector('.foot'),end=Math.min(b.bottom,f?f.getBoundingClientRect().top:1e9)-10;
+  if(r.bottom>end)p.scrollTop+=Math.min(r.bottom-end,r.top-b.top-34);else if(r.top<b.top+34)p.scrollTop-=b.top+34-r.top;
+}
+if(window.visualViewport)for(const x of['resize','scroll'])visualViewport.addEventListener(x,fitKeys);
+document.addEventListener('focusin',()=>{if(document.body.classList.contains('kb'))requestAnimationFrame(showField)});
 /* only the top window can be used, also with a keyboard or a screen reader */
 function lockBelow(){const o=['main','sheet','pick','ask'],t=openTop();o.forEach(id=>$('#'+id).inert=!!t&&o.indexOf(id)<o.indexOf(t));document.querySelectorAll('header.top,nav.tabs').forEach(e=>e.inert=!!t)}
-function openLayer(id,html){const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;if(id==='ask')l.firstElementChild.setAttribute('aria-label',l.querySelector('h2')?.textContent||'Question');l.hidden=false;lockBelow();armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector('button,input,select');f&&f.focus({preventScroll:true})}}
+function openLayer(id,html){if(touch())html=html.replace(/(<input(?![^>]*id="(?:w_kg|t_name)")[^>]*?) autofocus/g,'$1');const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;if(id==='ask')l.firstElementChild.setAttribute('aria-label',l.querySelector('h2')?.textContent||'Question');l.hidden=false;lockBelow();armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector(touch()?'button':'button,input,select');f&&f.focus({preventScroll:true})}}
 function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet')dropProg();if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
 let askResolve=null;
 function ask(msg,yes){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button><button class="btn main" data-a="ask-yes">${esc(yes||'Delete')}</button></div>`)})}
@@ -2143,7 +2168,7 @@ document.addEventListener('click',async ev=>{
     case'pday':S.pday=id;render();break;
     case'pd-use':useDay(id);break;
     case'g-start':PG.days=START[+b.dataset.i][1].map(([name,t,wd])=>({id:uid(),name,wd:wd.slice(),ex:findTpl('',t).ex.map(gEx)}));reProg();$('#sheet .panel').scrollTop=0;break;
-    case'g-add':PG.days.push({id:uid(),name:'',wd:[],ex:[]});reProg();{const l=$('#sheet').querySelectorAll('.gday');l[l.length-1].scrollIntoView({block:'start'});l[l.length-1].querySelector('input').focus({preventScroll:true})}break;
+    case'g-add':PG.days.push({id:uid(),name:'',wd:[],ex:[]});reProg();{const l=$('#sheet').querySelectorAll('.gday');l[l.length-1].scrollIntoView({block:'start'});if(!touch())l[l.length-1].querySelector('input').focus({preventScroll:true})}break;
     case'g-rmday':{const g=PG,d=g.days[+b.dataset.i];if(d.ex.length&&(!(await ask('Remove '+(d.name.trim()||'this workout')+' from the program?','Remove'))||PG!==g))break;g.days.splice(g.days.indexOf(d),1);reProg();break}
     case'g-wd':{const k=+b.dataset.d,d=PG.days[+b.dataset.i],on=(d.wd||[]).includes(k);PG.days.forEach(x=>x.wd=(x.wd||[]).filter(i=>i!==k));if(!on)d.wd=[...d.wd,k].sort();reProg();break}
     case'g-up':{const l=PG.days[+b.dataset.i].ex,j=+b.dataset.j;if(j>0)l.splice(j-1,0,l.splice(j,1)[0]);reProg();break}
