@@ -13,6 +13,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ff4a1c'/%3E%3Cpath d='M7 12v8M10 10v12M22 10v12M25 12v8M10 16h12' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -200,6 +201,9 @@ label.f textarea{min-height:90px;resize:vertical}
 .useplan{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--brand);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
 .mon i,.day .dots i.p{box-sizing:border-box}.mon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-inline-end:5px}
 .mon i.p,.day .dots i.p{background:transparent;border:1.5px solid currentColor}.mon i.m{background:var(--mute);opacity:.6}
+.hold{position:relative;overflow:hidden;width:100%;color:var(--brand-t);border-color:currentColor;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none!important}
+.hold i{position:absolute;inset:0;background:var(--brand);opacity:.32;transform:scaleX(0);transform-origin:left;transition:transform .2s}.hold span{position:relative;pointer-events:none}
+.hold.on{transform:none}.hold.on i{transform:scaleX(1);transition:transform 1.5s linear}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:12px}
 .seg button{border:0;background:none;min-height:42px;border-radius:9px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -592,11 +596,40 @@ function outSave(){
   for(const k in outWas)if(!OUT[k]&&st[k]&&st[k].t===outWas[k])delete st[k];
   for(const k in OUT)if(OUT[k].t!==outWas[k])st[k]=OUT[k];
   try{Object.keys(st).length?localStorage.setItem(outKey(),JSON.stringify(st)):localStorage.removeItem(outKey());outWas=outTimes()}catch(e){console.error(e)}
-  syncChip();
+  syncChip();watchSend();
 }
 const flat=v=>Array.isArray(v)?v.map(flat):v&&typeof v==='object'?Object.keys(v).sort().map(k=>[k,flat(v[k])]):v;
 const sameRec=(a,b)=>{const x={...a},y={...b};delete x.u;delete y.u;return JSON.stringify(flat(x))===JSON.stringify(flat(y))};
 const ms=t=>t&&t.toMillis?t.toMillis():0;
+/* After a bad connection Firebase waits longer and longer between tries (up to a minute). So while
+   something is unsent the app looks every 3 seconds whether the database can be reached, and the
+   moment it can, tells Firebase to connect again at once. */
+let kickAt=0,watchT=null,netBad=false,waitFrom=0;
+async function kick(){
+  if(!fb||!fbUser||fbUser.fast||bulkN||!navigator.onLine||Date.now()-kickAt<2500)return;
+  kickAt=Date.now();try{await fb.fs.disableNetwork()}catch(e){}try{await fb.fs.enableNetwork()}catch(e){}
+}
+async function reachable(){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
+  try{await fetch(FIREBASE.projectId.startsWith('demo-')?'http://127.0.0.1:8080/':'https://firestore.googleapis.com/',{mode:'no-cors',cache:'no-store',credentials:'omit',signal:c.signal});return true}catch(e){return false}finally{clearTimeout(t)}
+}
+function watchSend(){
+  if(watchT||mode!=='fb'||!outN())return;waitFrom=Date.now();
+  const look=async()=>{
+    if(mode!=='fb'||!outN()){watchT=null;netBad=false;return}
+    if(document.visibilityState==='visible'&&navigator.onLine&&fb){
+      const ok=await reachable();
+      if(!ok)netBad=true;
+      /* back again, or the line looks fine but nothing moves (a picture may need longer) */
+      else if(outN()&&(netBad||Date.now()-Math.max(waitFrom,kickAt)>(PQ.size?45000:9000))){netBad=false;await kick()}
+    }
+    watchT=setTimeout(look,3000)};
+  watchT=setTimeout(look,3000);
+}
+/* the phone was asleep or in another app: its old connection is dead, start a new one */
+let hidAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')hidAt=Date.now();else if(outN()||hidAt&&Date.now()-hidAt>30000)kick()});
+addEventListener('online',()=>{if(mode==='fb'&&outN())kick()});
 /* every change goes through here: ops = [[list, record]…]; a record with deleted:true is a deletion */
 function fbWrite(ops,tries=0){
   const ts=fb&&!fbUser.fast?firebase.firestore.FieldValue.serverTimestamp():null,t=outT=Math.max(Date.now(),outT+1);
@@ -867,7 +900,7 @@ async function syncInfo(){
   ${li(!n,n?n+' change'+(n>1?'s':'')+' to send':'Everything is online',n?(on?'Sending now.':'Kept safe here. Sent by itself when the internet is back.'):'The same on every phone where you sign in')}
   ${li(offReady,offReady?'Opens without internet':'Getting ready to open without internet',offReady?'You can work in the gym with no connection':'Open the app once more with internet')}</div>
   <p class="sub" id="dbc" role="status">Want proof? The app can ask the database for every record and compare.</p>
-  <div class="foot"><button class="btn" data-a="db-check">Check the database</button><button class="btn main" data-a="close">Close</button></div>`);
+  <div class="foot">${n&&on?'<button class="btn" data-a="send-now">Send now</button>':'<button class="btn" data-a="db-check">Check the database</button>'}<button class="btn main" data-a="close">Close</button></div>`);
 }
 
 /* ---------- settings ----------
@@ -1188,7 +1221,7 @@ function vClient(){
     const base=x.max>0?Math.min(x.first,x.last)/x.max*100:0,top=x.max>0?Math.max(0,x.last-x.first)/x.max*100:0;
     return `<div class="xp"><div class="h"><button class="xn" data-a="ex-hist" data-n="${esc(x.n)}"><i class="gd" style="--gc:${GC[x.g]||'#7a8699'}"></i>${esc(x.n)}<span aria-hidden="true">›</span></button><span>${x.times} time${x.times>1?'s':''} · last ${esc(ago(x.lastD))}</span></div><div class="bar"><i class="base" style="width:${base.toFixed(1)}%"></i><i style="width:${top.toFixed(1)}%"></i></div><div class="v">${fmt(x.first)} → ${fmt(x.last)} ${esc(x.unit)}${gain>0?` <em>+${fmt(gain)} ${esc(x.unit)}${pc!=null?' ('+pc+'%)':''}</em>`:''}${x.max>x.last?' · best '+fmt(x.max)+' '+esc(x.unit):''}${x.times>1&&x.last===x.max&&x.last>x.first?' <span class="pr">Record</span>':''}${x.orm!=null?`<span class="orm">Est. max for 1 rep: ${fmt(x.orm)} kg</span>`:''}</div></div>`}).join('')}${xp.length>5?moreBtn('moreX',xp.length,'exercises'):''}</div>`:'<p class="empty">Progress shows up here after the first logged workout.</p>');
   h+=measureCard(c)+photoCard(c);
-  h+=`<h2>Workout history</h2>`+(ss.length?`<div class="list">${ss.slice(0,S.moreH?9999:8).map(s=>sRow(s,2)).join('')}</div>${ss.length>8?moreBtn('moreH',ss.length,'sessions'):''}`:'<p class="empty">No workouts yet.</p>');
+  h+=`<h2>Workout history</h2>`+(ss.length?`<div class="list">${ss.slice(0,S.moreH?9999:8).map(s=>sRow(s,2)).join('')}</div>${ss.length>8?moreBtn('moreH',ss.length,'sessions'):''}`:'<p class="empty">No workouts yet.</p>')+`<div style="margin-top:34px;text-align:center"><button class="btn danger" data-a="del-cp">Delete client</button></div>`;
   return h;
 }
 /* one block per workout, last 12 weeks */
@@ -1270,7 +1303,7 @@ async function idb(m,f,name='pics',again){
   return new Promise((ok,no)=>{const q=f(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error);if(m==='readwrite'&&t.commit)t.commit()});
 }
 function picSend(id,img){
-  if(mode!=='fb')return;PQ.add(id);syncChip();if(!fb||fbUser.fast){fbUp.then(()=>picSend(id,img));return}
+  if(mode!=='fb')return;PQ.add(id);syncChip();watchSend();if(!fb||fbUser.fast){fbUp.then(()=>picSend(id,img));return}
   const who=fbUser;fbDoc('pics',id).set({id,img,u:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>{if(who!==fbUser)return;PQ.delete(id);syncChip();return idb('readwrite',o=>o.delete(id))}).catch(e=>console.error(e));
 }
 async function picSave(id,img){let kept=true;try{await idb('readwrite',o=>o.put(img,id))}catch(e){console.error(e);kept=false}
@@ -1589,6 +1622,22 @@ function openLayer(id,html){const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hid
 function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
 let askResolve=null;
 function ask(msg,yes){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button><button class="btn main" data-a="ask-yes">${esc(yes||'Delete')}</button></div>`)})}
+/* for what must never happen by accident: the button has to be held down */
+function askHold(msg,sub){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><p class="sub">${esc(sub)}</p><button type="button" class="btn big hold" data-a="ask-hold"><i></i><span>Hold to delete</span></button><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button></div>`)})}
+const HOLD_MS=1500;let holdT=null,holdB=null;
+function holdStart(b){
+  if(holdT)return;holdB=b;b.classList.add('on');b.querySelector('span').textContent='Keep holding…';
+  holdT=setTimeout(()=>{holdT=holdB=null;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}if(b.isConnected){b.dataset.a='ask-yes';b.click()}},HOLD_MS);
+}
+function holdStop(){
+  if(!holdT)return;clearTimeout(holdT);holdT=null;const b=holdB;holdB=null;b.classList.remove('on');b.querySelector('span').textContent='Hold longer to delete';
+}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('[data-a=ask-hold]');if(b&&!e.button)holdStart(b)});
+for(const t of['pointerup','pointercancel','blur'])window.addEventListener(t,holdStop);
+document.addEventListener('pointermove',e=>{if(holdT&&holdB){const r=holdB.getBoundingClientRect();if(e.clientX<r.left-20||e.clientX>r.right+20||e.clientY<r.top-20||e.clientY>r.bottom+20)holdStop()}});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.hold'))e.preventDefault()});
+document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target.dataset&&e.target.dataset.a==='ask-hold'){e.preventDefault();if(!e.repeat)holdStart(e.target)}});
+document.addEventListener('keyup',holdStop);
 /* several choices: resolves to the chosen value, or null on cancel */
 function choose(msg,opts){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="list" style="margin-top:14px">${opts.map(([v,l])=>`<button class="btn" data-a="ask-pick" data-v="${esc(v)}">${esc(l)}</button>`).join('')}<button class="btn" data-a="ask-no" autofocus>Cancel</button></div>`)}).then(v=>v||null)}
 let tt;
@@ -1623,7 +1672,7 @@ function clientForm(c){
   <label class="f">Date of birth<input id="c_bd" type="date" value="${esc(c.bd||'')}"></label>
   <label class="f">Notes (injuries, level, anything to remember)<textarea id="c_notes">${esc(c.notes||'')}</textarea></label>
   ${isNew?'':`<label class="f" style="display:flex;gap:10px;align-items:center"><input id="c_off" type="checkbox" style="width:22px;min-height:22px;margin:0" ${c.off?'checked':''}> Past client (stopped training)</label>`}
-  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-c">Delete</button>'}<button class="btn main" type="submit">Save</button></div></form>`);
+  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-c">Delete client</button>'}<button class="btn main" type="submit">Save</button></div></form>`);
 }
 async function saveClient(f){
   const id=f.dataset.id,old=id?client(id):{};
@@ -1881,7 +1930,7 @@ document.addEventListener('click',async ev=>{
     case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
     case'toggle-off':S.showOff=!S.showOff;render();break;
-    case'del-c':{const c=client($('#cf').dataset.id);if(await ask('Delete '+c.name+' and all their workouts, weights, measurements and photos?'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
+    case'del-cp':case'del-c':{const c=client(a==='del-cp'?S.client:$('#cf').dataset.id);if(await askHold('Delete '+c.name+'?','All their workouts, weights, measurements and photos go too.'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){if(a==='del-c')closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
     case'weigh':weightForm();break;
     case'del-w':if(await ask('Delete this weight entry?'))await del('weights',id);break;
     case'log':newSession({status:'done'});break;
@@ -1950,6 +1999,7 @@ document.addEventListener('click',async ev=>{
     case'pw-show':{const on=$('#p_new').type==='password';for(const i of['p_old','p_new','p_new2'])$('#'+i).type=on?'text':'password';b.textContent=on?'Hide passwords':'Show passwords';b.setAttribute('aria-pressed',on);break}
     case'pw-eye':{const i=$('#a_pass'),on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'Hide':'Show';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Hide password':'Show password');i.focus();break}
     case'sync-info':syncInfo();break;
+    case'send-now':{b.disabled=true;b.textContent='Sending…';kickAt=0;await kick();for(let i=0;i<50&&outN();i++)await new Promise(f=>setTimeout(f,200));if(!$('#sheet').hidden&&$('#dbc'))syncInfo();if(outN())toast('No connection to the database yet. It is safe on this phone and is sent by itself.',4000);break}
     case'trash':trashSheet();break;
     case'db-check':checkDb(b);break;
     case'pw-form':pwForm();break;

@@ -18,6 +18,8 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Opens in about a second, also with 150 clients on a slow phone: a quick copy is shown at once and the database catches up behind it (erased at sign out)
 - Everything is saved in the database, also the settings and the workout being typed, so it can be continued on another phone. "Your data > Check the database" asks the server for every record and compares
 - Optional before / after photos per client: asks if the client agreed, hidden until opened, side-by-side comparison, stored in the same private database, erased for good when deleted
+- Deleting a client needs a button held for 1.5 seconds, and can be undone for 30 days
+- After a bad connection, changes are sent within about 3 seconds of the internet coming back
 - Sessions can be marked as missed; a month summary in the calendar
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one
 - Changing one session of a repeated plan can change all the following ones; warning when two clients are less than an hour apart
