@@ -206,6 +206,13 @@ label.f textarea{min-height:90px;resize:vertical}
 .okb{border-color:var(--ok);color:var(--ok);min-height:48px}.okd{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--ok)}
 .exc.look{animation:look .4s 3}@keyframes look{50%{background:var(--soft)}}
 .phero .hb{grid-column:1/-1;margin-top:0}.phero .hb .btn{flex:1 1 auto;justify-content:center;margin:0;padding-inline:8px;white-space:nowrap}
+.pg{margin-top:16px}.pg .pgl{margin:0;color:var(--brand-t);font-weight:700}.pg>h2{font-size:34px;margin:2px 0 4px}.pg .row{margin-top:10px}.pg .chips{padding:8px 0 10px}.chips small{font-size:12px;font-weight:500;opacity:.8}
+.pgx>div{border-inline-start:4px solid var(--gc);padding:3px 0 3px 10px;margin:10px 0}.pgx span{display:block;font-size:14px;color:var(--mute)}.pgx span:first-child{display:flex;justify-content:space-between;gap:10px;font-size:16px;color:var(--ink)}.pgx em{font-style:normal;font-weight:700;white-space:nowrap}
+.pg0{border-color:var(--brand);margin-top:16px}.pg0 b{color:var(--brand-t);font-size:17px}.pgn{margin-top:12px}
+.vsl{display:inline-block;font-size:14px;font-weight:700;margin:0 0 8px}.vsl[hidden]{display:none}.vsl.gn{color:var(--ok)}.vsl.ls{color:var(--warn)}.vsl.eq{color:var(--mute)}.recs .vsl{margin:0;white-space:nowrap;font-family:inherit}
+.ready{border:1px solid var(--line);border-inline-start:4px solid var(--brand);border-radius:12px;background:var(--panel);padding:10px 12px;margin:0 0 12px}.ready b{display:block;font:700 21px/1.2 var(--disp)}.ready span{font-size:14px;color:var(--mute)}
+.gday{padding:14px;margin:0 0 12px}.gh{display:flex;gap:8px;align-items:flex-end}.gh .f{flex:1;min-width:0}.gh .rm{margin-bottom:14px}.gday .wd{margin-bottom:12px}
+.gex{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;border-inline-start:4px solid var(--gc);padding:4px 0 6px 10px;margin:0 0 10px}.gex>div{grid-column:1/-1;display:flex;gap:8px}.gex label{flex:1;display:flex;align-items:center;gap:7px;max-width:170px}.gex select{flex:1;min-width:0;min-height:44px;font-size:16px;font-weight:600;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.gex i{font-style:normal;font-size:14px;color:var(--mute)}
 .useplan{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--brand);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
 .mon i,.day .dots i.p{box-sizing:border-box}.mon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-inline-end:5px}
 .mon i.p,.day .dots i.p{background:transparent;border:1.5px solid currentColor}.mon i.m{background:var(--mute);opacity:.6}
@@ -469,10 +476,10 @@ const ago=s=>{const d=Math.round((parse(today())-parse(s))/864e5);return d===0?'
 
 /* ---------- data ---------- */
 /* templates and measures were added later: old data without them simply starts with empty lists */
-const COLS=['clients','sessions','weights','exercises','templates','measures','settings','photos'];
-const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[],settings:[],photos:[]};
-/* never wait for these two lists: the app must open even if they have not arrived yet */
-const MUST=COLS.filter(c=>c!=='settings'&&c!=='photos');
+const COLS=['clients','sessions','weights','exercises','templates','measures','settings','photos','programs'];
+const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[],settings:[],photos:[],programs:[]};
+/* never wait for these lists: the app must open even if they have not arrived yet */
+const MUST=COLS.filter(c=>c!=='settings'&&c!=='photos'&&c!=='programs');
 let db=null,mode='loading',loaded=false,base='';
 const LS='coachbook-v1';
 /* ---------- Firebase: the online database ----------
@@ -553,7 +560,7 @@ function fastSave(){
   const l=[...fastDirty],id=fbUser.uid,had={...RECENT};fastDirty.clear();
   idb('readwrite',o=>{let q;for(const c of l)q=o.put({c,l:D[c]},id+'/'+c);return q},'fast').then(()=>{fastHave=true;for(const k in had)if(RECENT[k]===had[k])delete RECENT[k];localStorage.setItem(LS+'-recent',JSON.stringify(RECENT))}).catch(e=>{l.forEach(c=>fastDirty.add(c));console.warn(e)});
 }
-async function fastClear(){fastDirty.clear();clearTimeout(fastT);fastHave=false;RECENT={};try{localStorage.removeItem(LS+'-last');localStorage.removeItem(LS+'-recent')}catch(e){}try{await idb('readwrite',o=>o.clear(),'fast')}catch(e){}}
+async function fastClear(){fastDirty.clear();clearTimeout(fastT);fastHave=false;RECENT={};try{localStorage.removeItem(LS+'-last');localStorage.removeItem(LS+'-recent');localStorage.removeItem(GK)}catch(e){}try{await idb('readwrite',o=>o.clear(),'fast')}catch(e){}}
 addEventListener('pagehide',fastSave);
 /* several lists arriving together redraw the screen once */
 let soonT=null;const refreshSoon=()=>{clearTimeout(soonT);soonT=setTimeout(()=>loaded&&refresh(),25)};
@@ -881,7 +888,7 @@ function trash(){
     for(const r of m.values())if(r.del>Date.now()-30*864e5)(g[r.del]??=[]).push([c,r])}
   return Object.entries(g).map(([t,l])=>{
     const cl=l.filter(x=>x[0]==='clients'),[c,r]=l[0],who=r.clientId?cname(r.clientId):'';
-    const what={sessions:'session',weights:'weight',measures:'measurements',exercises:'exercise',templates:'template',photos:'photo'}[c];
+    const what={sessions:'session',weights:'weight',measures:'measurements',exercises:'exercise',templates:'template',photos:'photo',programs:'program'}[c];
     return{t:+t,l,name:cl.length>1?cl.length+' clients':cl.length?cl[0][1].name:r.name||r.n||who,info:cl.length>1?l.length+' records':cl.length?'Client'+(l.length>1?' and '+(l.length-1)+' records':''):l.length>1?l.length+' '+what+(what.endsWith('s')?'':'s'):what[0].toUpperCase()+what.slice(1)+(r.date?' of '+nice(r.date):'')+(r.kg?' · '+fmt(num(r.kg))+' kg':'')};
   }).sort((a,b)=>b.t-a.t);
 }
@@ -976,7 +983,8 @@ function mine(col,cid){
 }
 const lastDone=cid=>mine('sessions',cid).findLast(s=>s.status==='done');
 function lastFor(cid,name,beforeId){
-  const s=mine('sessions',cid).findLast(s=>s.status==='done'&&s.id!==beforeId&&(s.ex||[]).some(e=>e.n===name));return s?{date:s.date,e:s.ex.find(e=>e.n===name)}:null;
+  const l=mine('sessions',cid),has=f=>l.findLast(s=>s.status==='done'&&s.id!==beforeId&&(s.ex||[]).some(e=>e.n===name&&f(e)));
+  const s=has(e=>(e.sets||[]).some(filled))||has(()=>1);return s?{date:s.date,e:s.ex.find(e=>e.n===name)}:null;
 }
 /* best kg lifted in one set of an exercise, across this client's done sessions (optionally excluding one session) */
 function bestFor(cid,name,exceptId){
@@ -1032,7 +1040,7 @@ function finder(q){const w=plain(q).trim().split(/\s+/).filter(Boolean),dg=q.rep
   return(text,phone)=>{const t=plain(text);return w.every(x=>t.includes(x))||dg.length>2&&/^[\d\s+()-]+$/.test(q.trim())&&String(phone||'').replace(/\D/g,'').includes(dg.replace(/^0+/,''))}}
 /* ---------- UI state ---------- */
 const S={view:'today',client:null,month:today().slice(0,7),day:today(),cq:'',showOff:false,eq:'',eg:'All',ek:'All',pg:'All',pq:'',csort:'name'};
-let draft=null,pendingDraft=null,draftOrig='';
+let draft=null,pendingDraft=null,draftOrig='',draftBack='';
 /* the workout being typed is kept on the phone, so a locked phone or a closed tab loses nothing */
 const DK=LS+'-draft';
 const draftChanged=()=>!!draft&&JSON.stringify(draft)!==draftOrig;
@@ -1051,7 +1059,7 @@ const openTop=()=>['ask','pick','sheet'].find(id=>!$('#'+id).hidden);
 function armBack(){if(!guard&&(openTop()||S.view!=='today'))try{history.pushState({cb:1},'');guard=true}catch(e){}}
 /* something typed in a form that was not saved */
 const formDirty=()=>{const f=$('#sheet form');return!!f&&!$('#sheet').hidden&&f.id!=='pf'&&[...f.elements].some(e=>e.type==='checkbox'?e.checked!==e.defaultChecked:e.tagName==='SELECT'?e.selectedIndex!==Math.max(0,[...e.options].findIndex(o=>o.defaultSelected)):'defaultValue'in e&&e.value!==e.defaultValue)};
-async function closeSheet(){if(draft)return closeSession();if(formDirty()&&!(await ask('Close without saving? What you typed will be lost.','Discard')))return;closeLayer('sheet')}
+async function closeSheet(){if(draft)return closeSession();if(PG){if(pgChanged()&&!(await ask('Close without saving? Your changes to this program will be lost.','Discard')))return;dropProg();closeLayer('sheet');return}if(formDirty()&&!(await ask('Close without saving? What you typed will be lost.','Discard')))return;closeLayer('sheet')}
 function closeTop(){
   const id=openTop();if(!id)return false;
   if(id==='sheet'){closeSheet();return true}
@@ -1065,7 +1073,10 @@ addEventListener('popstate',()=>{
 });
 
 /* ---------- rendering ---------- */
-function refresh(){render();if(!$('#pick').hidden)renderPick()}
+function refresh(){
+  /* a workout brought back as unfinished turns out to be saved already: close it, unless it was changed since */
+  if(draft&&draftBack&&!draft.id&&D.sessions.some(s=>s.id===draft.nid)){syncDraft();if(JSON.stringify(draft)===draftBack)closeLayer('sheet')}
+  render();if(!$('#pick').hidden)renderPick()}
 function render(){armBack();
   const v=S.view==='client'?'clients':S.view;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
@@ -1087,7 +1098,8 @@ function render(){armBack();
 const moreBtn=(k,n,w)=>`<button class="link" data-a="more" data-k="${k}">${S[k]?'Show fewer':'Show all '+n+' '+w}</button>`;
 function sRow(s,showDate){
   const n=(s.ex||[]).length;
-  const sum=n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):s.notes||(isPlan(s)?s.date<=today()?'Tap to write what you did':'Tap to open':'No details');
+  const pd=planDay(s),pn=s.pn&&!isPlan(s)?s.pn:'';
+  const sum=pd?pd.name+' · '+pd.ex.map(e=>e.n).slice(0,2).join(', ')+(pd.ex.length>2?' +'+(pd.ex.length-2):''):(pn?pn+(n||s.notes?' · ':''):'')+(n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):s.notes||(isPlan(s)?s.date<=today()?'Tap to write what you did':'Tap to open':pn?'':'No details'));
   const st=!isPlan(s)?s.status:s.date<today()?'late':'plan';
   return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate===1?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(showDate===2?nice(s.date)+(s.date.slice(0,4)===today().slice(0,4)?'':' '+s.date.slice(0,4)):cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':'Planned'}</span></button>`;
 }
@@ -1104,13 +1116,16 @@ function vToday(){
   const up=tod.find(s=>isPlan(s)&&(!s.time||s.time>=nowT))||next.find(isPlan);
   let h=`<section class="hero">${PLATE}<p class="hi">${hi}, ${COACH_NAME}</p><h1>${esc(parse(t).toLocaleDateString(undefined,{weekday:'long'}))}</h1><p>${esc(parse(t).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}</p>
   <div class="stats"><div class="stat"><b>${tod.length?tod.filter(s=>s.status==='done').length+'/'+tod.length:0}</b><span>${tod.length?'sessions done today':'sessions today'}</span></div><div class="stat"><b>${wk}</b><span>workouts this week</span></div><div class="stat"><b>${active.length}</b><span>active clients</span></div></div>
-  ${up?`<button class="up" data-a="${up.date===t?'go-s':'open-s'}" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">${up.date===t?'Start':'Open'}</span></button>`:''}</section>`;
+  ${up?`<button class="up" data-a="${up.date===t?'go-s':'open-s'}" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${planDay(up)?' · '+esc(planDay(up).name):(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">${up.date===t?'Start':'Open'}</span></button>`:''}</section>`;
   if(!D.clients.length)return h+`<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Welcome</h2><p>Start by adding your first client. Then you can log their workouts, track their weight and put their sessions in your calendar.</p><button class="btn main big" data-a="new-c">Add your first client</button></div>`+backupCard();
   h+=`<div class="row"><button class="btn main big" data-a="log">Log a workout<small>what was done</small></button><button class="btn big" data-a="plan">Plan a session<small>for later</small></button></div>`;
   if(backupDue())h+=`<button class="nudge" data-a="bk-dl"><b>Back up your data</b><span>${lastBackup()?'Last backup '+esc(ago(lastBackup())):'No backup yet'}. Tap to download one now.</span></button>`;
   h+=`<h2>Today${tod.length?` <span class="n">${tod.length}</span>`:''}</h2>`+(tod.length?(()=>{const l=tod.filter(isPlan),d=tod.filter(s=>!isPlan(s)),row=l=>`<div class="list">${l.map(s=>sRow(s)).join('')}</div>`;
     /* what is still to do comes first; finished sessions fold away when there are several */
     return(l.length?row(l):'')+(!d.length?'':!l.length||d.length<3?`<div${l.length?' style="margin-top:8px"':''}>${row(d)}</div>`:`<details class="fold" data-k="done"><summary>${d.length} finished</summary>${row(d)}</details>`)})():'<p class="empty">Nothing in the calendar today.</p>');
+  /* clients whose program has a workout for this weekday, but nothing in the calendar */
+  const inCal=new Set(tod.map(s=>s.clientId)),pt=active.filter(c=>!inCal.has(c.id)).map(c=>({c,x:dayFor(c.id,t)})).filter(o=>o.x&&o.x.why==='wd');
+  if(pt.length)h+=`<h2>Program today <span class="n">${pt.length}</span></h2><p class="sub">Their program has a workout today, without a time in the calendar.</p><div class="list">${pt.map(({c,x})=>`<button class="srow" data-a="open-c" data-id="${esc(c.id)}">${avatar(c.name)}<span class="w"><b>${esc(c.name)}</b><span>${esc(x.day.name)} · ${x.day.ex.length} exercise${x.day.ex.length===1?'':'s'}</span></span><span class="pill plan">Open</span></button>`).join('')}</div>`;
   const missed=D.sessions.filter(s=>isPlan(s)&&s.date<t&&s.date>=addDays(t,-30)).sort(byDate).reverse();
   if(missed.length)h+=`<h2>Not marked done <span class="n">${missed.length}</span></h2><p class="sub">Planned sessions from the past. Open one to log it, or mark it as missed.</p><div class="list">${missed.slice(0,6).map(s=>sRow(s,1)).join('')}</div>`;
   const bday=active.filter(c=>c.bd&&c.bd.slice(5)===t.slice(5));
@@ -1205,15 +1220,16 @@ function vClient(){
   const ss=D.sessions.filter(s=>s.clientId===c.id).sort(byDate).reverse();
   const ld=lastDone(c.id),tel=String(c.phone||'').replace(/[^\d+]/g,'');
   const done=ss.filter(s=>s.status==='done');
-  const B=bmi(w.cur,c.h);
+  const B=bmi(w.cur,c.h),hasP=!!progAt(c.id,today());
   let h=`<button class="link back" data-a="go" data-v="clients">‹ All clients</button>
   <section class="hero phero"><div><div class="who">${avatar(c.name,1)}<div><h1>${esc(c.name)}</h1><p>${[age(c.bd)!=null?age(c.bd)+' years':'',c.goal,String(c.phone||'').replace(/ /g,'\u00a0'),c.start?'Since '+niceY(c.start):''].filter(Boolean).map(esc).join(' · ')}</p></div></div></div>
   ${w.pct!=null?`<div class="ring" role="img" aria-label="${w.pct.toFixed(0)}% to goal weight"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ff4a1c" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(314.16*w.pct/100).toFixed(1)} 314.16"/></svg><div><b>${w.pct.toFixed(0)}%</b><span>to goal</span></div></div>`:''}
   <div class="hb"><button class="btn small" data-a="edit-c">Edit profile</button>${tel?`<a class="btn small" href="tel:${esc(tel)}">Call</a><a class="btn small" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></section>
-  <div class="row" style="margin-top:16px"><button class="btn main big" data-a="log-c">Log workout</button>${ld&&(ld.ex||[]).length?'<button class="btn big" data-a="repeat">Repeat last workout</button>':''}</div>
+  ${care(c)}${progCard(c)}
+  <div class="row" style="margin-top:16px"><button class="btn${hasP?'':' main'} big" data-a="log-c">${hasP?'Other workout':'Log workout'}</button>${ld&&(ld.ex||[]).length?'<button class="btn big" data-a="repeat">Repeat last workout</button>':''}</div>
   <div class="mini"><div><b>${done.length}</b><span>workouts</span></div><div><b>${done.filter(s=>s.date>=addDays(today(),-30)).length}</b><span>last 30 days</span></div><div><b>${ld?Math.max(0,Math.round((parse(today())-parse(ld.date))/864e5)):'–'}</b><span>days ago</span></div><div><b>${ss.filter(s=>isPlan(s)&&s.date>=today()).length}</b><span>planned</span></div></div>
   <div class="row" style="margin-top:10px"><button class="btn small" data-a="plan-c">+ Plan session</button><button class="btn small" data-a="share-c">Share progress</button></div>`;
-  h+=care(c)+weeksCard(done,ss.filter(s=>s.status==='missed'&&s.date>=addDays(today(),-84)).length);
+  h+=weeksCard(done,ss.filter(s=>s.status==='missed'&&s.date>=addDays(today(),-84)).length);
   h+=`<h2>Weight</h2><div class="card">`;
   if(w.start==null&&!w.w.length)h+=`<p style="margin-top:0">No weight yet. Add a starting weight and a goal to see progress.</p><button class="btn main" data-a="weigh">+ Add weight</button>`;
   else{
@@ -1532,7 +1548,7 @@ function tplSheet(forDraft){
   const T=allTpl(),own=T.filter(t=>!t.builtin),bi=T.filter(t=>t.builtin);
   const row=t=>`<button class="pk" data-a="${forDraft?'tpl-use':'tpl-view'}" data-id="${esc(t.id||'')}" data-name="${esc(t.name)}"><span><b>${esc(t.name)}</b><span>${t.ex.length} exercises · ${esc(t.ex.slice(0,3).map(e=>e.n).join(', '))}${t.ex.length>3?'…':''}</span></span><span class="add">${forDraft?'+':'›'}</span></button>`;
   openLayer('ask',`<div class="ph"><h2>${forDraft?'Use a template':'Workout templates'}</h2><button class="x" data-a="ask-close" aria-label="Close">×</button></div>
-  ${forDraft?'<p class="sub" style="margin-top:0">The exercises are added to this workout. If the client did one before, last time\'s numbers are filled in.</p>':'<p class="sub" style="margin-top:0">Ready-made routines. To save your own, build a workout and tap “Save as template”.</p>'}
+  ${PG?'<p class="sub" style="margin-top:0">The exercises are added to this day of the program.</p>':forDraft?'<p class="sub" style="margin-top:0">The exercises are added to this workout. If the client did one before, last time\'s numbers are filled in.</p>':'<p class="sub" style="margin-top:0">Ready-made routines. To save your own, build a workout and tap “Save as template”.</p>'}
   <div class="exg"><h2>Your templates</h2>${own.length?own.map(row).join(''):'<p class="sub">None yet.</p>'}</div>
   <div class="exg"><h2>Ready-made</h2>${bi.map(row).join('')}</div>`);
 }
@@ -1629,7 +1645,7 @@ let lastFocus=null;
 /* only the top window can be used, also with a keyboard or a screen reader */
 function lockBelow(){const o=['main','sheet','pick','ask'],t=openTop();o.forEach(id=>$('#'+id).inert=!!t&&o.indexOf(id)<o.indexOf(t));document.querySelectorAll('header.top,nav.tabs').forEach(e=>e.inert=!!t)}
 function openLayer(id,html){const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;if(id==='ask')l.firstElementChild.setAttribute('aria-label',l.querySelector('h2')?.textContent||'Question');l.hidden=false;lockBelow();armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector('button,input,select');f&&f.focus({preventScroll:true})}}
-function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
+function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet')dropProg();if(id==='sheet'&&draft){draft=null;dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
 let askResolve=null;
 function ask(msg,yes){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button><button class="btn main" data-a="ask-yes">${esc(yes||'Delete')}</button></div>`)})}
 /* for what must never happen by accident: the button has to be held down */
@@ -1712,6 +1728,120 @@ async function saveWeight(f){
   if(await put('weights',{id:f.dataset.id||uid(),clientId:c.id,date:d,kg})){closeLayer('sheet');toast('Weight saved')}
 }
 
+/* ---------- programs ----------
+   programs: {id, clientId, date (first day), days:[{id, name, wd:[0..6, Monday = 0], ex:[{n,g,k,ns,rp}]}]}
+   ns = sets, rp = reps (or seconds, minutes). The program in use is the latest one that has started.
+   A workout made from it keeps pd (the day's id) and pn (its name). */
+const GK=LS+'-prog';
+const WD=[0,1,2,3,4,5,6].map(i=>parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}));
+const progs=cid=>mine('programs',cid).filter(p=>(p.days||[]).length);
+const progAt=(cid,date)=>progs(cid).findLast(p=>p.date<=date)||null;
+/* which day of the program is it? 1. the one set for this weekday  2. the one after the last one done  3. the next weekday */
+function dayFor(cid,date,exceptId){
+  const p=cid&&progAt(cid,date);if(!p)return null;
+  const D1=p.days,at=id=>D1.findIndex(x=>x.id===id),l=mine('sessions',cid).filter(s=>s.status==='done'&&s.pd&&s.id!==exceptId&&s.date<=date&&at(s.pd)>=0);
+  const now=l.findLast(s=>s.date===date),last=l.at(-1),w=dow(date),next=last&&D1[(at(last.pd)+1)%D1.length];
+  let day=!now&&D1.find(x=>(x.wd||[]).includes(w)),why='wd';
+  if(!day){why='next';day=next;if(!day)for(let i=1;i<8&&!day;i++)day=D1.find(x=>(x.wd||[]).includes((w+i)%7))}
+  return{p,day:day||D1[0],why,done:now?D1[at(now.pd)]:null};
+}
+/* a planned session shows its program day only when that is certain */
+function planDay(s){if(!isPlan(s)||(s.ex||[]).length||s.date<today())return null;const x=dayFor(s.clientId,s.date,s.id);return x&&(x.why==='wd'||s.date===today())?x.day:null}
+const target=e=>e.k==='k'?(e.rp?e.rp+' min':''):(e.ns?e.ns+' × ':'')+(e.rp||'')+(e.k==='t'&&e.rp?' s':'');
+/* the exercises of a program day, with the numbers from the last time each was done */
+function dayEx(day,cid,exceptId){
+  return(day.ex||[]).map(e=>{
+    const l=lastFor(cid,e.n,exceptId),n=+e.ns;let sets=blankSets(e.k,l&&l.e).map(bare);
+    if(n&&e.k!=='k'){sets=sets.slice(0,n);while(sets.length<n)sets.push(e.k==='t'?{s:''}:{r:'',w:''})}
+    return{n:e.n,g:e.g,k:e.k,sets,note:l&&l.e.note||'',rp:e.rp||'',tg:target(e),...(l&&sets.some(filled)?{chk:1}:{})};
+  });
+}
+let pdSnap='';
+function applyDay(day){draft.pd=day.id;draft.pn=day.name;draft.ex=dayEx(day,draft.clientId,draft.id);pdSnap=JSON.stringify(draft.ex)}
+async function useDay(id){
+  const p=progAt(draft.clientId,draft.date||today()),day=p&&p.days.find(x=>x.id===id);if(!day)return;
+  const d=draft;if(d.ex.length&&JSON.stringify(d.ex)!==pdSnap&&(!(await ask('Replace the exercises here with '+day.name+'?','Replace'))||draft!==d))return;
+  applyDay(day);rerenderSession();
+}
+/* "Start Push" on the client's page: uses the session planned today, if there is one */
+function startDay(id){
+  const p=progAt(S.client,today()),day=p&&p.days.find(x=>x.id===id);if(!day)return;S.pday=null;
+  const s=mine('sessions',S.client).find(s=>s.date===today()&&isPlan(s));
+  if(s){openSession(s);startPlanned(1,day)}else{newSession({clientId:S.client,status:'done'});applyDay(day);rerenderSession();stayAwake()}
+  draftOrig=JSON.stringify(draft);keepDraft(); /* only looking at it is not a change */
+}
+/* better, same or less than the last time? Heaviest weight first, then the reps */
+function vsLast(e,prev){
+  const a=(e.sets||[]).filter(filled),b=(prev&&prev.sets||[]).filter(filled);if(!a.length||!b.length)return null;
+  const sum=(l,f)=>l.reduce((t,s)=>t+(num(s[f])||0),0),top=(l,f)=>Math.max(0,...l.map(s=>num(s[f])||0));
+  let d,u;
+  if(e.k==='k'){const f=sum(a,'km')&&sum(b,'km')?'km':'min';d=sum(a,f)-sum(b,f);u=f}
+  else if(e.k==='t'){d=a.length===b.length?sum(a,'s')-sum(b,'s'):top(a,'s')-top(b,'s');u='sec'}
+  else{d=top(a,'w')-top(b,'w');u='kg';if(!d){d=a.length===b.length?sum(a,'r')-sum(b,'r'):top(a,'r')-top(b,'r');u=Math.abs(d)===1?'rep':'reps'}}
+  d=Math.round(d*100)/100;
+  return d>0?{c:'gn',t:'▲ +'+d.toLocaleString()+' '+u}:d<0?{c:'ls',t:'▼ −'+(-d).toLocaleString()+' '+u}:{c:'eq',t:'= Same as last time'};
+}
+const vsHtml=(e,ei,prev)=>{const v=prev&&vsLast(e,prev.e),hide=!v||e.chk&&v.c==='eq';return `<span class="vsl ${v?v.c:''}" data-vs="${ei}"${hide?' hidden':''}>${v?esc(v.t):''}</span>`};
+function progCard(c){
+  const t=today(),all=progs(c.id),x=dayFor(c.id,t),soon=all.filter(p=>p.date>t);
+  const names=p=>p.days.map(d=>d.name).join(', '),row=p=>`<button class="exi" data-a="prog-edit" data-id="${esc(p.id)}"><span><b>From ${esc(niceY(p.date))}</b><span>${esc(names(p))}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  if(!all.length)return `<button class="nudge pg0" data-a="prog-new"><b>+ Make a program</b><span>Prepare the workouts once (Push, Pull, Legs…). Then the workout of the day is ready here, with the last numbers.</span></button>`;
+  const next=soon.length?`<div class="pgn"><p class="note1">Prepared for later</p>${soon.map(row).join('')}</div>`:'';
+  if(!x)return `<h2>Program</h2><div class="card pg">${next}<div class="row"><button class="btn small" data-a="prog-new">+ New program</button></div></div>`;
+  const day=x.p.days.find(d=>d.id===S.pday)||x.day,sug=day===x.day,wk=Math.floor(Math.round((parse(t)-parse(x.p.date))/864e5)/7),old=all.filter(p=>p.date<=t&&p!==x.p).reverse();
+  const lbl=!sug?'From the program':x.done?`${esc(x.done.name)} is done today ✓ Next one:`:x.why==='wd'?'Today':(x.p.days.some(d=>(d.wd||[]).length)?'Not a program day. Next in order:':'Next in order');
+  return `<section class="card pg"><p class="pgl">${lbl}</p><h2>${esc(day.name)}</h2>
+  ${x.p.days.length>1?`<div class="chips">${x.p.days.map(d=>`<button data-a="pday" data-id="${esc(d.id)}" aria-pressed="${d===day}">${esc(d.name)}${(d.wd||[]).length?` <small>${d.wd.map(i=>esc(WD[i])).join(', ')}</small>`:''}</button>`).join('')}</div>`:''}
+  <div class="pgx">${day.ex.map(e=>{const l=lastFor(c.id,e.n);return `<div style="--gc:${GC[e.g]||'#7a8699'}"><span><b>${esc(e.n)}</b><em>${esc(target(e))}</em></span><span>${l?`Last time (${esc(nice(l.date))}): ${esc(setsText(l.e)||'no numbers')}`:'First time'}</span></div>`}).join('')}</div>
+  <button class="btn ${x.done?'':'main '}big wide" data-a="prog-start" data-id="${esc(day.id)}">Start ${esc(day.name)}</button>
+  ${wk>=6&&!soon.length?`<button class="nudge" data-a="prog-new"><b>${wk} weeks on this program</b><span>Time to prepare the next one? It can start from this one.</span></button>`:''}
+  <div class="row"><button class="btn small" data-a="prog-edit" data-id="${esc(x.p.id)}">Edit program</button><button class="btn small" data-a="prog-new">New program</button></div>
+  <p class="note1" style="margin:10px 0 0">This program: since ${esc(niceY(x.p.date))}${wk?` · ${wk} week${wk>1?'s':''}`:''}</p>${next}
+  ${old.length?`<details class="fold" data-k="oldp"><summary>Older programs (${old.length})</summary>${old.map(row).join('')}</details>`:''}</section>`;
+}
+/* ---------- program editor ---------- */
+let PG=null,pgOrig='';
+const START=[['Push / Pull / Legs',[['Push','Push day',[0]],['Pull','Pull day',[2]],['Legs','Leg day',[4]]]],['Upper / Lower',[['Upper','Upper body',[0,3]],['Lower','Lower body',[1,4]]]],['Full body',[['Full body','Full body (beginner)',[0,2,4]]]]];
+const gEx=e=>({n:e.n,g:e.g,k:e.k,...(e.k==='k'?{}:{ns:String((e.sets||[]).filter(filled).length||3)}),rp:(e.sets||[]).map(s=>e.k==='k'?s.min:e.k==='t'?s.s:s.r).find(v=>num(v)>0)||(e.k==='k'?'15':e.k==='t'?'30':'10')});
+const gDays=l=>JSON.parse(JSON.stringify(l)).map(d=>({...d,id:uid()}));
+async function newProg(){
+  const l=progs(S.client),last=l.at(-1);let days=[];
+  if(last){const a=await choose('New program',[['copy','Start from the current one and change it'],['new','Start from zero']]);if(!a)return;if(a==='copy')days=gDays(last.days)}
+  openProg({id:null,nid:uid(),clientId:S.client,date:today(),days});
+}
+function openProg(p){PG=JSON.parse(JSON.stringify(p));pgOrig=JSON.stringify(PG);progSheet();$('#sheet .panel').scrollTop=0}
+const pgChanged=()=>!!PG&&JSON.stringify(PG)!==pgOrig;
+function keepProg(){try{pgChanged()?localStorage.setItem(GK,JSON.stringify({t:Date.now(),p:PG})):localStorage.removeItem(GK)}catch(e){}}
+function dropProg(){PG=null;try{localStorage.removeItem(GK)}catch(e){}}
+const later=g=>g.date>today()?'Prepared in advance. It starts by itself on '+esc(nice(g.date))+'.':'Preparing the next one early? Choose a later day, and it starts by itself.';
+function progSheet(){
+  const g=PG,c=client(g.clientId),others=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).length).sort((a,b)=>a.name.localeCompare(b.name));
+  const sel=(f,i,j,v,l,lab,u)=>`<label>${`<select data-gf="${f}" data-gi="${i}" data-gx="${j}" aria-label="${esc(lab)}">${(l.includes(String(v))||!v?l:[String(v),...l]).map(o=>`<option${o===String(v)?' selected':''}>${esc(o)}</option>`).join('')}</select>`}<i>${u}</i></label>`;
+  const day=(d,i)=>`<div class="card gday"><div class="gh"><label class="f">Name of the workout<input data-gf="name" data-gi="${i}" value="${esc(d.name)}" placeholder="Push, Legs, Upper…" autocomplete="off" maxlength="40"></label><button type="button" class="rm" data-a="g-rmday" data-i="${i}" aria-label="Remove ${esc(d.name||'this day')}">×</button></div>
+  <p class="note1">Which days?</p><div class="wd" role="group" aria-label="Days of the week">${WD.map((w,k)=>`<button type="button" data-a="g-wd" data-i="${i}" data-d="${k}" aria-pressed="${(d.wd||[]).includes(k)}">${esc(w)}</button>`).join('')}</div>
+  ${d.ex.map((e,j)=>`<div class="gex" style="--gc:${GC[e.g]||'#7a8699'}"><b>${esc(e.n)}</b><span class="mv"><button type="button" class="rm" data-a="g-up" data-i="${i}" data-j="${j}" aria-label="Move ${esc(e.n)} up"${j?'':' disabled'}>↑</button><button type="button" class="rm" data-a="g-rm" data-i="${i}" data-j="${j}" aria-label="Remove ${esc(e.n)}">×</button></span><div>${e.k==='k'?sel('rp',i,j,e.rp,['5','10','15','20','25','30','40','45','60'],e.n+', minutes','min'):sel('ns',i,j,e.ns,['1','2','3','4','5','6','7','8'],e.n+', sets','sets')+(e.k==='t'?sel('rp',i,j,e.rp,['15','20','30','40','45','60','90','120'],e.n+', seconds','sec'):sel('rp',i,j,e.rp,['3','5','6','8','10','12','15','20','25','4-6','6-8','8-10','8-12','10-12','12-15','15-20','Max'],e.n+', reps','reps'))}</div></div>`).join('')}
+  <div class="row"><button type="button" class="btn${d.ex.length?'':' main'}" data-a="g-pick" data-i="${i}" style="flex:1">+ Exercises</button><button type="button" class="btn" data-a="g-tpl" data-i="${i}" style="flex:1">Use a template</button></div></div>`;
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${g.id?'Edit program':'New program'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div><p class="sub" style="margin-top:0">${esc(c?c.name:'')}</p>
+  ${g.days.length?`<label class="f">First day of this program<input id="g_date" type="date" value="${esc(g.date)}"></label><p class="note1" id="g_later">${later(g)}</p>${g.days.map(day).join('')}
+  <button type="button" class="btn wide" data-a="g-add">+ Add another workout</button>`:`<p>Choose a start. You can change everything after.</p><div class="list">${START.map(([n,l],i)=>`<button type="button" class="btn big" data-a="g-start" data-i="${i}">${n}<small>${l.map(d=>d[0]+' '+d[2].map(k=>WD[k]).join(', ')).join(' · ')}</small></button>`).join('')}<button type="button" class="btn big" data-a="g-add">Build it myself</button>${others.length?`<button type="button" class="btn big" data-a="g-copy">Copy from another client</button>`:''}</div>`}
+  <div class="foot">${g.id?'<button type="button" class="btn danger" data-a="g-del">Delete</button>':''}${g.days.length?'<button type="button" class="btn main" data-a="g-save">Save program</button>':'<button type="button" class="btn" data-a="close">Cancel</button>'}</div>`);
+}
+function reProg(){const p=$('#sheet .panel'),y=p.scrollTop;progSheet();p.scrollTop=y;keepProg()}
+async function saveProg(){
+  const g=PG;if(!g.date){toast('Choose the first day');return}
+  if(!g.days.length){toast('Add a workout first');return}
+  const no=g.days.findIndex(d=>!d.ex.length);if(no>=0){toast('Add exercises to '+(g.days[no].name.trim()||'workout '+(no+1))+', or remove it with ×',3500);$('#sheet').querySelectorAll('.gday')[no].scrollIntoView({block:'center'});return}
+  const twin=mine('programs',g.clientId).find(p=>p.id!==g.id&&p.date===g.date);
+  if(twin&&(!(await ask('Another program starts the same day. Replace it?','Replace'))||PG!==g))return;
+  const old=g.id&&D.programs.find(p=>p.id===g.id)||{},r={...old,id:g.id||(twin?twin.id:g.nid),clientId:g.clientId,date:g.date,days:g.days.map((d,i)=>({...d,name:d.name.trim()||'Workout '+(i+1)}))};delete r.u;
+  if(!(await put('programs',r)))return;
+  if(twin&&g.id)await del('programs',twin.id);
+  S.pday=null;dropProg();closeLayer('sheet');render();toast(r.date>today()?'Program ready. It starts on '+nice(r.date)+'.':'Program saved',3000);
+}
+/* the exercise list adds to the workout being typed, or to a day of the program */
+const pickT=()=>PG?{ex:PG.days[PG.at].ex,clientId:PG.clientId}:draft;
+const pickAdd=x=>{if(PG){PG.days[PG.at].ex.push(gEx(x));keepProg()}else addExercise(x)};
+
 /* ---------- session editor ---------- */
 function blankSets(k,prev){
   if(prev&&prev.sets&&prev.sets.length)return prev.sets.map(s=>({...s}));
@@ -1724,7 +1854,7 @@ function newSession(o){
   if(!ids.length&&!o.clientId){clientForm();toast('Add your first client, then come back here.',4000);return}
   openSession({id:null,nid:uid(),clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
 }
-function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;draftOrig=restored?'':JSON.stringify(draft);sessionSheet();stayAwake()}
+function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;draftOrig=restored?'':JSON.stringify(draft);draftBack=restored?JSON.stringify(draft):'';sessionSheet();stayAwake()}
 /* keep the screen on while a workout is being logged */
 let wake=null,newPage=false; /* newPage: an update was downloaded; it is used the next time the app starts fresh */
 async function stayAwake(){try{if(draft&&draft.live&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null);if(!draft)wake.release()}}catch(e){}}
@@ -1750,33 +1880,34 @@ function sessionSheet(){
   const opts=D.clients.filter(c=>!c.off||c.id===d.clientId).sort((a,b)=>a.name.localeCompare(b.name));
   const vol=volume(d.ex),lastW=lastFull(d);
   const live=d.live&&d.status==='done',all=d.ex.flatMap(e=>e.sets),ticked=all.filter(s=>s.ok).length;
-  const left=toCheck(d).length,fold=!isNew&&d.status==='done',log=d.status==='done',us=log?usual(d):[];
+  const left=toCheck(d).length,fold=d.status==='done'&&(!isNew||!!d.pd&&!!d.clientId),log=d.status==='done',us=log?usual(d):[],pday=planDay(d),prog=log&&(isNew||!D.sessions.some(s=>s.id===d.id&&s.status==='done'))?dayFor(d.clientId,d.date||today(),d.id):null;
   const c=client(d.clientId),saved=!isNew&&D.sessions.find(s=>s.id===d.id);
   const exHtml=d.ex.map((e,ei)=>{
     const prev=d.clientId?lastFor(d.clientId,e.n,d.id):null;
     const rows=e.sets.map((s,si)=>{
       const inp=(f,u,ph)=>`<label><input inputmode="decimal" data-ei="${ei}" data-si="${si}" data-f="${f}" value="${esc(s[f]??'')}" placeholder="${ph}" aria-label="Set ${si+1} ${u}"><i>${u}</i></label>`;
-      const fields=e.k==='k'?inp('min','min','0')+inp('km','km','0'):e.k==='t'?inp('s','sec','0'):inp('r','reps','0')+inp('w','kg','0');
+      const fields=e.k==='k'?inp('min','min',esc(e.rp||'0'))+inp('km','km','0'):e.k==='t'?inp('s','sec',esc(e.rp||'0')):inp('r','reps',esc(e.rp||'0'))+inp('w','kg','0');
       return `<div class="set${e.k==='t'?' one':''}${live&&s.ok?' ok':''}">${live?`<button type="button" class="tick" data-a="tick" data-ei="${ei}" data-si="${si}" aria-pressed="${!!s.ok}" aria-label="Set ${si+1} done">${s.ok?'✓':si+1}</button>`:`<span>${si+1}</span>`}${fields}<button type="button" class="rm" data-a="rm-set" data-ei="${ei}" data-si="${si}" aria-label="Remove set ${si+1}">×</button></div>`;
     }).join('');
     const best=d.clientId&&e.k!=='k'&&e.k!=='t'?bestFor(d.clientId,e.n,d.id):null;
     const need=log&&e.chk&&e.sets.some(filled);
     return `<div class="exc${need?' need':''}" style="--gc:${GC[e.g]||'#7a8699'}"><div class="h"><div><b>${esc(e.n)}</b><span>${esc(e.g||'')}${e.g?' · ':''}${KIND[e.k]||''}</span></div><span class="mv"><button type="button" class="rm" data-a="mv-ex" data-ei="${ei}" data-n="-1" aria-label="Move ${esc(e.n)} up"${ei?'':' disabled'}>↑</button><button type="button" class="rm" data-a="rm-ex" data-ei="${ei}" aria-label="Remove ${esc(e.n)}">×</button></span></div>
-    ${need?'<p class="needp">These are the numbers from last time. Change what was different.</p>':''}${prev?`<p class="hint">Last time (${esc(nice(prev.date))}): ${esc(setsText(prev.e)||'no numbers')}${best!=null?` · <b>best ${fmt(best)} kg</b>`:''}</p>`:''}${rows}
+    ${need?'<p class="needp">These are the numbers from last time. Change what was different.</p>':''}${e.tg?`<p class="hint">Program: <b>${esc(e.tg)}</b></p>`:''}${prev?`<p class="hint">Last time (${esc(nice(prev.date))}): ${esc(setsText(prev.e)||'no numbers')}${best!=null?` · <b>best ${fmt(best)} kg</b>`:''}</p>`:''}${log?vsHtml(e,ei,prev):''}${rows}
     <input class="exnote" data-note="${ei}" value="${esc(e.note||'')}" placeholder="Note: seat 4, grip, tempo…" aria-label="Note for ${esc(e.n)}" autocomplete="off">
     <div class="exa"><button type="button" class="link" data-a="add-set" data-ei="${ei}">+ Add set</button>${e.sets.some(s=>num(s.w)>0)?`<button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="-2.5" aria-label="2.5 kg less on every set of ${esc(e.n)}">−2.5 kg</button><button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="2.5" aria-label="2.5 kg more on every set of ${esc(e.n)}">+2.5 kg</button>`:''}</div>${need?`<button type="button" class="btn wide okb" data-a="chk-ex" data-ei="${ei}">✓ Weights and sets are right</button>`:log&&e.chk===0?'<p class="okd">✓ Checked</p>':''}</div>`;
   }).join('');
-  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isPlan(d)?(isNew?'Plan a session':'Planned session'):d.status==='missed'?'Missed session':isNew?'Log a workout':'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
-  ${isNew?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what you did.':'Write down what the client did.'}</p>`:''}
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isPlan(d)?(isNew?'Plan a session':'Planned session'):d.status==='missed'?'Missed session':isNew&&!fold?'Log a workout':'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  ${isNew&&!fold?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what you did.':'Write down what the client did.'}</p>`:''}
   ${fold?`<details class="who1"><summary><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}<span>Change</span></summary>`:''}
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${fold?'':care(c)}
   <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
   ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">Done, no details</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button></div>`
     :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn main big" data-a="start-s">Client came: write it</button>':''}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>`:''}
   ${isNew&&isPlan(d)?`<details class="fold rep"${d.rep?' open':''}><summary>Repeat every week</summary><label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time.</p>`:''}</details>`:''}
-  ${!log?(d.ex.length?`<p class="sub">Prepared: ${esc(d.ex.map(e=>e.n).join(', '))}</p>`:''):`<h2 style="font-size:18px;margin:6px 0 10px">What we did${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
+  ${!log?pday?`<div class="ready"><b>${esc(pday.name)}</b><span>${esc(pday.ex.map(e=>e.n).join(', '))}</span></div>`:(d.ex.length?`<p class="sub">Prepared: ${esc(d.ex.map(e=>e.n).join(', '))}</p>`:''):`<h2 style="font-size:18px;margin:6px 0 10px">${d.pn?esc(d.pn):'What we did'}${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
   ${live&&all.length?`<div class="bar lp" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${ticked}"><i style="width:${ticked/all.length*100}%"></i></div>${ticked?'':'<p class="note1">Tap a set number when it is done. The rest timer starts by itself.</p>'}`:''}
-  ${exHtml}${!d.ex.length&&lastW?`<button type="button" class="btn main big wide same" data-a="copy-last">Same as last time<small>${esc(lastW.ex.slice(0,3).map(e=>e.n).join(', '))}${lastW.ex.length>3?' +'+(lastW.ex.length-3):''} · ${esc(nice(lastW.date))}</small></button>`:''}
+  ${prog&&(d.ex.length?prog.p.days.length>1:1)?`${d.ex.length?'':`<button type="button" class="btn main big wide same" data-a="pd-use" data-id="${esc(prog.day.id)}">${esc(prog.day.name)}<small>From the program: ${esc(prog.day.ex.map(e=>e.n).join(', '))}</small></button>`}${prog.p.days.length>1?`<div class="chips" role="group" aria-label="Workouts of the program">${prog.p.days.filter(x=>d.ex.length||x!==prog.day).map(x=>`<button type="button" data-a="pd-use" data-id="${esc(x.id)}" aria-pressed="${d.pd===x.id}">${esc(x.name)}</button>`).join('')}</div>`:''}`:''}
+  ${exHtml}${!d.ex.length&&lastW?`<button type="button" class="btn${prog?'':' main'} big wide same" data-a="copy-last">Same as last time<small>${esc(lastW.ex.slice(0,3).map(e=>e.n).join(', '))}${lastW.ex.length>3?' +'+(lastW.ex.length-3):''} · ${esc(nice(lastW.date))}</small></button>`:''}
   ${us.length?`<p class="note1" style="margin:10px 0 6px">${d.ex.length?'Tap to add more':'Or tap what you did'}</p><div class="usual">${us.map(n=>`<button type="button" data-a="add-u" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
   <div class="row"><button type="button" class="btn" data-a="pick" style="flex:1 1 100%">${us.length?'Other exercise…':'+ Add exercise'}</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>`}
   ${d.status==='done'&&d.ex.length?`<div class="timerbar"><span>Rest after each set</span>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${restPref()===x}">${!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' min'}</button>`).join('')}</div>`:''}
@@ -1795,9 +1926,11 @@ function usePlan(id){
   if(!draft.ex.length)draft.ex=JSON.parse(JSON.stringify(s.ex||[]));startPlanned(1);
 }
 /* a planned session becomes a workout, with last time's numbers (ticked set by set when it is today) */
-function startPlanned(synced){
+function startPlanned(synced,day){
   if(!synced)syncDraft();draft.status='done';if(draft.date>today()){draft.date=today();toast('Moved to today')}draft.live=draft.date===today();
-      draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(l)e.chk=1;if(!e.note&&l&&l.e.note)e.note=l.e.note}});rerenderSession();$('#sheet .panel').scrollTop=0;stayAwake();
+  /* the client's program knows what today is */
+  const pd=day||!draft.ex.length&&!draft.pd&&dayFor(draft.clientId,draft.date,draft.id)?.day;
+  if(pd)applyDay(pd);else draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(l)e.chk=1;if(!e.note&&l&&l.e.note)e.note=l.e.note}});rerenderSession();$('#sheet .panel').scrollTop=0;stayAwake();
 }
 /* ---------- planning ---------- */
 const repDays=d=>d.days&&d.days.length?d.days:[dow(d.date||today())];
@@ -1824,7 +1957,7 @@ function remindSheet(){
 /* ---------- messages to the client ---------- */
 const sendBtn=(c,t,label)=>waNum(c.phone)?`<a class="btn wide" href="https://wa.me/${esc(waNum(c.phone))}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${esc(label)}</a>`:`<button type="button" class="btn wide" data-a="send-t" data-t="${esc(t)}">${esc(label)}</button>`;
 function workoutText(s){
-  const L=[`${first(cname(s.clientId))}, your workout – ${nice(s.date)}`,''];
+  const L=[`${first(cname(s.clientId))}, your workout${s.pn?' ('+s.pn+')':''} – ${nice(s.date)}`,''];
   (s.ex||[]).forEach(e=>L.push('• '+e.n+(setsText(e)?': '+setsText(e):'')));
   const v=volume(s.ex).v;if(v)L.push('','Total lifted: '+Math.round(v).toLocaleString()+' kg');
   /* the coach's own notes stay private: they are never put in the message */
@@ -1839,7 +1972,9 @@ async function sendText(t){
 function syncDraft(){
   if(!draft||$('#sheet').hidden)return;
   const g=id=>{const e=$('#'+id);return e?e.value:null};
-  if(g('s_client')!=null)draft.clientId=g('s_client');
+  if(g('s_client')!=null&&g('s_client')!==draft.clientId){draft.clientId=g('s_client');
+    /* another client: their own program and numbers, not the first one's */
+    if(draft.pd){if(JSON.stringify(draft.ex)===pdSnap)draft.ex=[];delete draft.pd;delete draft.pn}}
   if(g('s_date')!=null)draft.date=g('s_date');
   if(g('s_time')!=null)draft.time=g('s_time');
   if(g('s_notes')!=null)draft.notes=g('s_notes');
@@ -1851,6 +1986,7 @@ function showCheck(say){
   if(say){x.classList.add('look');setTimeout(()=>x.classList.remove('look'),1200);toast('Check the weights and sets, then tap ✓',3000)}
 }
 function rerenderSession(){
+  if(PG){reProg();return}
   const p=$('#sheet .panel'),y=p.scrollTop,a=document.activeElement,k=a&&p.contains(a)?a.id?'#'+a.id:['a','ei','si','f','n','s','d','note'].filter(x=>a.dataset[x]!=null).map(x=>`[data-${x}="${a.dataset[x]}"]`).join(''):'';
   sessionSheet();p.scrollTop=y;keepDraft();
   const f=k&&p.querySelector(k);f&&f.focus({preventScroll:true}); /* the cursor stays where it was */
@@ -1884,6 +2020,7 @@ async function saveSession(){
   const ex=d.ex.filter(e=>!only||e.sets.some(s=>s.ok&&filled(s))).map(e=>{const o={n:e.n,g:e.g,k:e.k,sets:e.sets.filter(s=>filled(s)&&(!only||s.ok)).map(bare).map(s=>{const o={};for(const k in s)o[k]=String(s[k]??'').trim();return o})};const nt=String(e.note||'').trim();if(nt)o.note=nt;return o});
   const base={clientId:d.clientId,date:d.date,time:d.time||'',status:d.status,ex,notes:(d.notes||'').trim()};
   if(d.series)base.series=d.series;
+  if(d.pd&&d.status==='done'){base.pd=d.pd;base.pn=d.pn||''}
   const was=d.id&&D.sessions.find(s=>s.id===d.id);let more=[];
   if(was&&was.rem&&was.date===base.date&&(was.time||'')===base.time)base.rem=1;
   if(was&&d.series&&isPlan(d)&&isPlan(was)&&(was.date!==base.date||(was.time||'')!==base.time||JSON.stringify(flat(was.ex||[]))!==JSON.stringify(flat(ex)))){
@@ -1902,10 +2039,11 @@ async function saveSession(){
 }
 /* end of a live workout: what was done, records, and one tap to send it */
 function doneSheet(s,prs){
-  const v=volume(s.ex),c=client(s.clientId);stopRest();
-  openLayer('ask',`<h2 style="font-size:40px">Workout done</h2><p class="sub">${esc(cname(s.clientId))}</p>
+  const v=volume(s.ex),c=client(s.clientId),cp=s.ex.map(e=>{const l=lastFor(s.clientId,e.n,s.id);return[e.n,l&&vsLast(e,l.e)]}).filter(x=>x[1]);stopRest();
+  openLayer('ask',`<h2 style="font-size:40px">Workout done</h2><p class="sub">${esc(cname(s.clientId))}${s.pn?' · '+esc(s.pn):''}</p>
   <div class="sum"><div><b>${s.ex.length}</b><span>exercise${s.ex.length===1?'':'s'}</span></div><div><b>${v.sets}</b><span>set${v.sets===1?'':'s'}</span></div><div><b>${Math.round(v.v).toLocaleString()}</b><span>kg lifted</span></div></div>
   ${prs.length?`<h2 style="font-size:20px;margin:0 0 8px">New record${prs.length>1?'s':''}</h2><ul class="recs">${prs.map(p=>{const m=p.match(/^(.*) (\S+ kg)$/);return`<li><span>${esc(m?m[1]:p)}</span><b>${esc(m?m[2]:'')}</b></li>`}).join('')}</ul>`:''}
+  ${cp.length?`<h2 style="font-size:20px;margin:0 0 8px">Compared with last time</h2><ul class="recs">${cp.map(([n,v])=>`<li><span>${esc(n)}</span><b class="vsl ${v.c}">${esc(v.c==='eq'?'= Same':v.t)}</b></li>`).join('')}</ul>`:''}
   ${c?sendBtn(c,workoutText(s),'Send workout to '+first(c.name)):''}<div class="foot"><button class="btn main" data-a="ask-close" autofocus>Finish</button></div>`);
 }
 async function deleteSession(){
@@ -1921,10 +2059,10 @@ function openPick(){S.pq='';openLayer('pick',`<div class="ph"><h2>Add exercises<
 <input id="pq" class="search" type="search" placeholder="Search: leg press, curl, treadmill…" aria-label="Search exercises" autocomplete="off" autofocus>
 <div class="chips" id="pg"></div><div id="plist"></div>`);renderPick()}
 function renderPick(){
-  if(!draft)return;
+  const T=pickT();if(!T)return;
   $('#pg').innerHTML=['All',...GROUPS].map(g=>`<button data-a="pg" data-g="${g}" aria-pressed="${S.pg===g}">${g}</button>`).join('');
-  const find=finder(S.pq),q=S.pq.trim().toLowerCase(),inD=new Set(draft.ex.map(e=>e.n));
-  const done={};if(draft.clientId)D.sessions.forEach(s=>s.clientId===draft.clientId&&(s.ex||[]).forEach(e=>done[e.n]=1));
+  const find=finder(S.pq),q=S.pq.trim().toLowerCase(),inD=new Set(T.ex.map(e=>e.n));
+  const done={};if(T.clientId)D.sessions.forEach(s=>s.clientId===T.clientId&&(s.ex||[]).forEach(e=>done[e.n]=1));
   let items=allEx().filter(e=>(S.pg==='All'||e.g===S.pg)&&find(e.n+' '+e.g));
   const row=e=>`<button class="pk${inD.has(e.n)?' on':''}" data-a="pk" data-n="${esc(e.n)}"><span><b>${esc(e.n)}</b><span>${esc(e.g)} · ${KIND[e.k]||''}</span></span><span class="add">${inD.has(e.n)?'✓':'+'}</span></button>`;
   const fav=!q&&S.pg==='All'?items.filter(e=>done[e.n]):[];
@@ -1943,7 +2081,7 @@ async function saveEx(){
   const n=$('#x_n').value.trim();if(!n){toast('Add a name');return}
   if(allEx().some(e=>e.n.toLowerCase()===n.toLowerCase())){toast('That exercise already exists');return}
   const x={id:uid(),n,g:$('#x_g').value,k:$('#x_k').value};
-  if(await put('exercises',x)){closeLayer('ask');if(draft&&!$('#pick').hidden){addExercise(x);S.pq='';$('#pq').value='';renderPick();rerenderSession()}toast('Exercise added')}
+  if(await put('exercises',x)){closeLayer('ask');if((draft||PG)&&!$('#pick').hidden){pickAdd(x);S.pq='';$('#pq').value='';renderPick();rerenderSession()}toast('Exercise added')}
 }
 
 /* ---------- events ---------- */
@@ -1951,7 +2089,7 @@ document.addEventListener('click',async ev=>{
   const nb=ev.target.closest('nav.tabs button');
   if(nb){S.view=nb.dataset.v;render();scrollTo(0,0);return}
   const layer=ev.target.classList&&ev.target.classList.contains('layer')?ev.target:null;
-  if(layer){if(layer.id==='sheet'){closeSheet();return}if(layer.id==='ask'){askResolve&&askResolve(false);askResolve=null}closeLayer(layer.id);if(layer.id==='pick'&&draft)rerenderSession();return}
+  if(layer){if(layer.id==='sheet'){closeSheet();return}if(layer.id==='ask'){askResolve&&askResolve(false);askResolve=null}closeLayer(layer.id);if(layer.id==='pick'&&(draft||PG))rerenderSession();return}
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id;
   if($('#sheet').contains(b))syncDraft();
@@ -1959,10 +2097,10 @@ document.addEventListener('click',async ev=>{
     case'go':S.view=b.dataset.v;render();scrollTo(0,0);break;
     case'close':closeSheet();break;
     case'new-c':clientForm();break;
-    case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
+    case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.pday=null;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
     case'toggle-off':S.showOff=!S.showOff;render();break;
-    case'del-cp':case'del-c':{const c=client(a==='del-cp'?S.client:$('#cf').dataset.id);if(await askHold('Delete '+c.name+'?','All their workouts, weights, measurements and photos go too.'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){if(a==='del-c')closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
+    case'del-cp':case'del-c':{const c=client(a==='del-cp'?S.client:$('#cf').dataset.id);if(await askHold('Delete '+c.name+'?','All their workouts, programs, weights, measurements and photos go too.'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){if(a==='del-c')closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),...D.programs.filter(mine).map(x=>['programs',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
     case'weigh':weightForm();break;
     case'del-w':if(await ask('Delete this weight entry?'))await del('weights',id);break;
     case'log':newSession({status:'done'});break;
@@ -1981,7 +2119,7 @@ document.addEventListener('click',async ev=>{
     case'pick':openPick();break;
     case'pick-done':closeLayer('pick');rerenderSession();break;
     case'pg':S.pg=b.dataset.g;renderPick();break;
-    case'pk':{const n=b.dataset.n,i=draft.ex.findIndex(e=>e.n===n);if(i>=0)draft.ex.splice(i,1);else{addExercise(allEx().find(e=>e.n===n));toast(n+' added')}renderPick();break}
+    case'pk':{const n=b.dataset.n,T=pickT(),i=T.ex.findIndex(e=>e.n===n);if(i>=0){T.ex.splice(i,1);PG&&keepProg()}else{pickAdd(allEx().find(e=>e.n===n));toast(n+' added')}renderPick();break}
     case'pk-new':exForm(S.pq.trim());break;
     case'save-s':saveSession();break;
     case'del-s':deleteSession();break;
@@ -1999,24 +2137,41 @@ document.addEventListener('click',async ev=>{
     case'ek':S.ek=b.dataset.k;vEx($('#main'));break;
     case'ex-info':exInfo(b.dataset.n);break;
     case'ex-hist':exHist(b.dataset.n);break;
+    case'prog-new':newProg();break;
+    case'prog-edit':{const p=D.programs.find(p=>p.id===id);if(p)openProg({id:p.id,clientId:p.clientId,date:p.date,days:p.days});break}
+    case'prog-start':startDay(id);break;
+    case'pday':S.pday=id;render();break;
+    case'pd-use':useDay(id);break;
+    case'g-start':PG.days=START[+b.dataset.i][1].map(([name,t,wd])=>({id:uid(),name,wd:wd.slice(),ex:findTpl('',t).ex.map(gEx)}));reProg();$('#sheet .panel').scrollTop=0;break;
+    case'g-add':PG.days.push({id:uid(),name:'',wd:[],ex:[]});reProg();{const l=$('#sheet').querySelectorAll('.gday');l[l.length-1].scrollIntoView({block:'start'});l[l.length-1].querySelector('input').focus({preventScroll:true})}break;
+    case'g-rmday':{const g=PG,d=g.days[+b.dataset.i];if(d.ex.length&&(!(await ask('Remove '+(d.name.trim()||'this workout')+' from the program?','Remove'))||PG!==g))break;g.days.splice(g.days.indexOf(d),1);reProg();break}
+    case'g-wd':{const k=+b.dataset.d,d=PG.days[+b.dataset.i],on=(d.wd||[]).includes(k);PG.days.forEach(x=>x.wd=(x.wd||[]).filter(i=>i!==k));if(!on)d.wd=[...d.wd,k].sort();reProg();break}
+    case'g-up':{const l=PG.days[+b.dataset.i].ex,j=+b.dataset.j;if(j>0)l.splice(j-1,0,l.splice(j,1)[0]);reProg();break}
+    case'g-rm':PG.days[+b.dataset.i].ex.splice(+b.dataset.j,1);reProg();break;
+    case'g-pick':PG.at=+b.dataset.i;openPick();break;
+    case'g-tpl':PG.at=+b.dataset.i;tplSheet(true);break;
+    case'g-copy':{const g=PG,l=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).length).sort((a,b)=>a.name.localeCompare(b.name)),v=await choose('Copy the program of',l.map(x=>[x.id,x.name+' ('+(progAt(x.id,today())||progs(x.id).at(-1)).days.map(d=>d.name).join(', ')+')']));if(v&&PG===g){g.days=gDays((progAt(v,today())||progs(v).at(-1)).days);reProg()}break}
+    case'g-save':saveProg();break;
+    case'g-del':{const g=PG;if(await ask('Delete this program? The workouts already done stay.')&&PG===g){await del('programs',g.id);dropProg();closeLayer('sheet');toast('Program deleted')}break}
     case'plan-c':newSession({clientId:S.client,status:'planned',date:today()});break;
     case'share-c':shareProgress();break;
     case'measure':measureForm();break;
     case'del-m':if(await ask('Delete these measurements?'))await del('measures',id);break;
     case'mv-ex':{const i=+b.dataset.ei;if(i>0){const x=draft.ex.splice(i,1)[0];draft.ex.splice(i-1,0,x);rerenderSession()}break}
-    case'copy-last':{syncDraft();const l=lastFull(draft);if(l){draft.ex=l.ex.map(e=>({...e,chk:1,sets:(e.sets||[]).map(s=>({...s}))}));rerenderSession();toast('Copied. Now check the weights and sets of each exercise.',3500)}break}
+    case'copy-last':{syncDraft();const l=lastFull(draft);if(l){draft.pd=l.pd;draft.pn=l.pn;draft.ex=l.ex.map(e=>({...e,chk:1,sets:(e.sets||[]).map(s=>({...s}))}));rerenderSession();toast('Copied. Now check the weights and sets of each exercise.',3500)}break}
     case'tpl-list':tplSheet(false);break;
     case'tpl-pick':tplSheet(true);break;
     case'chk-ex':{syncDraft();const e=draft.ex[+b.dataset.ei];e.chk=0;if(draft.live&&draft.status==='done')e.sets.forEach(s=>{if(filled(s))s.ok=1});rerenderSession();if(toCheck(draft).length)showCheck();break}
     case'add-u':{const e=allEx().find(e=>e.n===b.dataset.n);if(e){syncDraft();addExercise(e);rerenderSession()}break}
-    case'quick-done':syncDraft();draft.status='done';draft.live=false;saveSession();break;
+    case'quick-done':{syncDraft();draft.status='done';draft.live=false;const x=!draft.ex.length&&dayFor(draft.clientId,draft.date,draft.id);if(x){draft.pd=x.day.id;draft.pn=x.day.name}}saveSession();break;
     case'tpl-view':{const t=findTpl(id,b.dataset.name);t&&tplView(t);break}
-    case'tpl-use':{const t=findTpl(id,b.dataset.name);if(t){const n=useTpl(t);closeLayer('ask');rerenderSession();toast(n?t.name+': '+n+' exercises added':'Already in this workout')}break}
+    case'tpl-use':{const t=findTpl(id,b.dataset.name);if(t&&PG){const d=PG.days[PG.at];t.ex.forEach(e=>d.ex.some(x=>x.n===e.n)||d.ex.push(gEx(e)));if(!d.name.trim())d.name=t.name.replace(/ day$/,'');closeLayer('ask');reProg();toast(t.name+' added');break}if(t){const n=useTpl(t);closeLayer('ask');rerenderSession();toast(n?t.name+': '+n+' exercises added':'Already in this workout')}break}
     case'tpl-start':{const t=findTpl(id,b.dataset.name);if(t){closeLayer('ask');newSession({status:'done'});useTpl(t);rerenderSession()}break}
     case'tpl-save':saveTpl();break;
     case'tpl-del':if(await ask('Delete this template? Past workouts are not changed.')){await del('templates',id);toast('Template deleted')}break;
     case'rest':{const x=+b.dataset.s;if(draft){setConf('rest',x);rerenderSession()}x?startRest(x):stopRest();break}
     case'tick':{const e=draft.ex[+b.dataset.ei],st=e.sets[+b.dataset.si];
+      if(!st.ok&&num(st.w)>0&&!String(st.r??'').trim()&&/^\d+$/.test(e.rp||''))st.r=e.rp;
       if(!st.ok&&!filled(st)){toast('Type the numbers first');$(`#sheet input[data-ei="${b.dataset.ei}"][data-si="${b.dataset.si}"]`).focus();break}
       if(st.ok)delete st.ok;else{st.ok=true;if(e.chk&&e.sets.every(s=>s.ok||!filled(s)))e.chk=0;if(restPref()&&e.k!=='k'&&draft.ex.some(x=>x.sets.some(s=>!s.ok)))startRest(restPref())}
       rerenderSession();break}
@@ -2048,7 +2203,7 @@ document.addEventListener('click',async ev=>{
     case'ph-del':if(await ask('Erase this photo for good? It cannot be brought back.','Erase')){await picDel([id]);photoSheet(1);toast('Photo erased')}break;
     case'ph-wipe':{const c=client(S.client),l=picsOf(c);if(await ask('Erase all '+l.length+' photos of '+c.name+' for good? They cannot be brought back.','Erase all')){await picDel(l.map(x=>x.id));const o={...client(c.id)};delete o.pok;await put('clients',o);closeLayer('sheet');toast('All photos erased')}break}
     case'edit-m':measureForm(id);break;
-    case'go-s':{const x=D.sessions.find(s=>s.id===id);if(x){openSession(x);startPlanned()}break}
+    case'go-s':{const x=D.sessions.find(s=>s.id===id);if(x){openSession(x);startPlanned();draftOrig=JSON.stringify(draft);keepDraft()}break}
     case'undel':undelete(+b.dataset.t);break;
     case'sign-out':if(await ask(outN()?outN()+' change'+(outN()>1?'s are':' is')+' not online yet. Better to connect to the internet first. They stay on this phone until you sign in here again.':'Sign out on this device? Your data stays saved online.',outN()?'Sign out anyway':'Sign out')){S.view='today';await fbUp;await fastClear();await fb.auth.signOut()}break;
     case'bk-dl':downloadBackup();break;
@@ -2058,15 +2213,16 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.id==='cq'){S.cq=t.value;vClients($('#main'))}
+  if(PG&&t.dataset.gf==='name'){PG.days[+t.dataset.gi].name=t.value;keepProg()}
+  else if(t.id==='cq'){S.cq=t.value;vClients($('#main'))}
   else if(t.id==='eq'){S.eq=t.value;vEx($('#main'))}
   else if(t.id==='pq'){S.pq=t.value;renderPick()}
   else if(t.dataset.note!=null&&draft){draft.ex[+t.dataset.note].note=t.value;keepDraft()}
-  else if(t.dataset.ei!=null&&draft){draft.ex[+t.dataset.ei].sets[+t.dataset.si][t.dataset.f]=t.value;const v=volume(draft.ex),el=$('#sheet .vol');if(el)el.textContent=v.sets+(v.sets===1?' set':' sets')+(v.v?' · '+Math.round(v.v).toLocaleString()+' kg lifted':'');keepDraft()}
+  else if(t.dataset.ei!=null&&draft){draft.ex[+t.dataset.ei].sets[+t.dataset.si][t.dataset.f]=t.value;const vx=$(`#sheet [data-vs="${t.dataset.ei}"]`);if(vx){const e=draft.ex[+t.dataset.ei];vx.outerHTML=vsHtml(e,t.dataset.ei,lastFor(draft.clientId,e.n,draft.id))}const v=volume(draft.ex),el=$('#sheet .vol');if(el)el.textContent=v.sets+(v.sets===1?' set':' sets')+(v.v?' · '+Math.round(v.v).toLocaleString()+' kg lifted':'');keepDraft()}
   else if(draft&&t.closest&&t.closest('#sheet')){syncDraft();keepDraft()}
   else if(t.id&&t.id.startsWith('t_')&&t.id.slice(2) in TS&&S.view==='tools'){TS[t.id.slice(2)]=t.value;vTools($('#main'))}
 });
-document.addEventListener('change',e=>{if(e.target.id==='bk-in'){choosing=false;const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='ph_f')choosePic(e.target.files[0]);else if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=e.target.value;photoSheet(1)}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
+document.addEventListener('change',e=>{if(e.target.id==='bk-in'){choosing=false;const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.dataset.gf&&PG){const x=e.target.dataset,d=PG.days[+x.gi];(x.gx!=null?d.ex[+x.gx]:d)[x.gf]=e.target.value;keepProg()}else if(e.target.id==='g_date'&&PG){PG.date=e.target.value;keepProg();$('#g_later').innerHTML=later(PG)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='ph_f')choosePic(e.target.files[0]);else if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=e.target.value;photoSheet(1)}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight(f);else if(f.id==='pf')savePw();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure(f);else if(f.id==='phf')savePhoto();else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeTop();return}
@@ -2088,6 +2244,7 @@ function afterLoad(){
   let k=null;try{k=JSON.parse(localStorage.getItem(DK)||'null')}catch(e){}
   if(k&&k.d&&(k.d.nid&&D.sessions.some(s=>s.id===k.d.nid)||k.d.id&&!D.sessions.some(s=>s.id===k.d.id))){if(!HOLD.size)dropDraft();k=null} /* already saved, or deleted, elsewhere */
   if(k&&k.d&&Date.now()-k.t<2*864e5&&$('#sheet').hidden&&(!k.d.clientId||client(k.d.clientId))){openSession(k.d,1);toast('Your unfinished workout is back. Save it when you are done.',4000)}
+  if(!openTop())try{const k=JSON.parse(localStorage.getItem(GK)||'null');if(k&&k.p&&Date.now()-k.t<2*864e5&&client(k.p.clientId)){openProg(k.p);pgOrig='';S.view='client';S.client=k.p.clientId;render();toast('Your unfinished program is back. Save it when you are done.',4000);return}}catch(e){}
   offerDraft();
 }
 addEventListener('beforeunload',e=>{if(bulkN)e.preventDefault()}); /* closing now would leave a restore half done */
