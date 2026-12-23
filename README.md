@@ -15,6 +15,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - One tap to WhatsApp: session reminder, workout summary, and a progress picture (with or without body weight). The coach's own workout notes are never included
 - Charts for body weight and for each exercise, and 12 weeks of consistency
 - The phone's back button goes back inside the app
+- Opens in under a second, also with 150 clients on a slow phone: a quick copy is shown at once and the database catches up behind it (erased at sign out)
 - Everything is saved in the database, also the settings and the workout being typed, so it can be continued on another phone. "Your data > Check the database" asks the server for every record and compares
 - Optional before / after photos per client: asks if the client agreed, hidden until opened, side-by-side comparison, stored in the same private database, erased for good when deleted
 - Sessions can be marked as missed; a month summary in the calendar
@@ -51,4 +52,5 @@ Turn on GitHub Pages for this repository (Settings → Pages → Deploy from bra
 ## Files
 
 - `index.html`: the whole app
-- `sw.js`: keeps a copy of the app on the phone so it opens without internet. It must be a separate file (a browser rule). If the Firebase version changes in `index.html`, change it here too and raise `coach-v1`.
+- `manifest.webmanifest`, `icon-*.png`: name and icon when the app is added to the home screen
+- `sw.js`: keeps a copy of the app on the phone so it opens without internet. It must be a separate file (a browser rule). If the Firebase version changes in `index.html`, change it here too and raise `coach-v2`.

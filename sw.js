@@ -1,7 +1,7 @@
 /* Coach Ahmed: opens the app without internet.
    Keeps a copy on the phone of the page, the Firebase code and the fonts. No client data is kept
    here: that lives in the app's own database (see index.html). The app also works without this file. */
-const CACHE='coach-v1';
+const CACHE='coach-v2';
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/'; /* same version as FB_SDK in index.html */
 const FONTS='https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap';
 const good=r=>r&&r.ok&&!r.redirected;
@@ -28,17 +28,15 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',e=>{
   const q=e.request,u=new URL(q.url);if(q.method!=='GET')return;
   if(q.mode==='navigate'&&u.origin===location.origin){
-    /* newest page when there is internet; the copy when there is none or it is very slow */
+    /* the copy opens at once; the newest page is fetched behind it and used the next time */
     const key=u.origin+u.pathname;
-    const net=fetch(q).then(r=>keep(key,r));
+    const net=(async()=>{
+      const old=await caches.match(key),was=old&&await old.text(),r=await fetch(q,{cache:'no-cache'});
+      if(good(r)){const now=await r.clone().text();if(now!==was){await keep(key,r);if(was){await new Promise(f=>setTimeout(f,1500));for(const c of await self.clients.matchAll())c.postMessage('new-page')}}}
+      return r;
+    })();
     e.waitUntil(net.catch(()=>{}));
-    e.respondWith((async()=>{
-      const copy=await caches.match(key)||await caches.match('./');
-      if(!copy)return net;
-      const late=new Promise(r=>setTimeout(r,3500));
-      const r=await Promise.race([net.catch(()=>null),late]);
-      return r&&r.status<500?r:copy;
-    })());
+    e.respondWith((async()=>await caches.match(key)||net.catch(async x=>{const c=await caches.match('./');if(c)return c;throw x}))());
     return;
   }
   /* these files never change: copy first */
