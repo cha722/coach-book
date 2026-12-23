@@ -16,6 +16,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Charts for body weight and for each exercise, and 12 weeks of consistency
 - The phone's back button goes back inside the app
 - Everything is saved in the database, also the settings and the workout being typed, so it can be continued on another phone. "Your data > Check the database" asks the server for every record and compares
+- Optional before / after photos per client: asks if the client agreed, hidden until opened, side-by-side comparison, stored in the same private database, erased for good when deleted
 - Sessions can be marked as missed; a month summary in the calendar
 - Changing one session of a repeated plan can change all the following ones; warning when two clients are less than an hour apart
 - Reminders for all of tomorrow's clients in one list; birthdays

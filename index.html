@@ -217,6 +217,11 @@ label.f textarea{min-height:90px;resize:vertical}
 #toast[hidden]{display:none}
 #timer{position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
 #timer[hidden]{display:none}
+.pickpic{position:relative;display:flex;align-items:center;justify-content:center;margin:0 0 12px;overflow:hidden}.pickpic input{position:absolute;inset:0;opacity:0;cursor:pointer}.pickpic:focus-within{outline:3px solid var(--brand);outline-offset:2px}
+#ph_p{max-height:46vh;object-fit:contain;margin-bottom:12px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.cmp>div{display:grid;gap:6px;min-width:0}.cmp img,.cmp .nopic{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:var(--soft)}.cmp select{width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;font-weight:600;padding:8px 10px}.cmp span{text-align:center;font-weight:700}
+.nopic{margin:0;display:grid;place-items:center;text-align:center;padding:8px;font-size:13px;color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pgrid>div{position:relative}.pgrid img,.pgrid .nopic{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:var(--soft)}.pgrid span{display:block;font-size:12px;color:var(--mute);text-align:center}.pgrid .rm{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;background:rgba(10,10,12,.7);color:#fff}
 .fold{margin-top:4px}.fold .list{margin-top:4px}
 .layer:not([hidden])~#toast{bottom:auto;top:calc(16px + env(safe-area-inset-top))}
 #ask:not([hidden])~#timer{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
@@ -439,10 +444,10 @@ const ago=s=>{const d=Math.round((parse(today())-parse(s))/864e5);return d===0?'
 
 /* ---------- data ---------- */
 /* templates and measures were added later: old data without them simply starts with empty lists */
-const COLS=['clients','sessions','weights','exercises','templates','measures','settings'];
-const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[],settings:[]};
-/* never wait for this list: the app must open even if it has not arrived yet */
-const MUST=COLS.filter(c=>c!=='settings');
+const COLS=['clients','sessions','weights','exercises','templates','measures','settings','photos'];
+const D={clients:[],sessions:[],weights:[],exercises:[],templates:[],measures:[],settings:[],photos:[]};
+/* never wait for these two lists: the app must open even if they have not arrived yet */
+const MUST=COLS.filter(c=>c!=='settings'&&c!=='photos');
 let db=null,mode='loading',loaded=false,base='';
 const LS='coachbook-v1';
 /* ---------- Firebase: the online database ----------
@@ -498,7 +503,7 @@ async function bootFirebase(){
   try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){} /* ask the phone never to clear the app's data by itself */
   fb={auth,fs};mode='fb';
-  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;COLS.forEach(c=>{FBM[c]=new Map();PEND[c]=new Map();TRASH[c]=new Map()});setsOk=offered=false;fbUser=u;loaded=false;outLoad();COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
+  auth.onAuthStateChanged(u=>{fbUnsub.forEach(f=>f());fbUnsub=[];fbRun++;COLS.forEach(c=>{FBM[c]=new Map();PEND[c]=new Map();TRASH[c]=new Map()});setsOk=offered=false;PQ.clear();fbUser=u;loaded=false;outLoad();COLS.forEach(c=>D[c]=[]);if(u)listenFirebase(u);else{syncChip();render()}});
 }
 /* Every record carries "u", the time the server saved it. A deleted record stays as a small
    marker {deleted:true}, so other phones learn about the deletion. On opening, the app reads its
@@ -511,7 +516,8 @@ const FBM={},PEND={},TRASH={};
    Firebase already keeps unsent changes on the phone. Each change is also written here, outside
    Firebase, and removed only when the server has confirmed it. If anything is left when the app
    opens again (closed too early, copy cleared by the phone), it is shown and sent again. */
-let OUT={},outWas={},outT=0;const BOOT=Date.now(),outKey=()=>LS+'-out-'+fbUser.uid,outN=()=>Object.keys(OUT).length;
+let OUT={},outWas={},outT=0;const BOOT=Date.now(),outKey=()=>LS+'-out-'+fbUser.uid,outN=()=>Object.keys(OUT).length+PQ.size;
+const PQ=new Set(); /* photos still on their way to the database */
 const outRead=()=>{try{return JSON.parse(localStorage.getItem(outKey())||'{}')||{}}catch(e){return{}}};
 const outTimes=()=>Object.fromEntries(Object.entries(OUT).map(([k,e])=>[k,e.t]));
 function outLoad(){OUT=fbUser?outRead():{};outWas=outTimes()}
@@ -558,6 +564,8 @@ async function listenFirebase(u){
   const W={}; /* ids Firebase itself still has to send */
   const apply=(c,docs)=>{let ch=0;for(const d of docs){
     const v=d.data()||{},r={...v,id:d.id};
+    /* a photo erased on another phone: drop this phone's copy of the picture too */
+    if(c==='photos'&&v.deleted&&!v.del&&M[c].has(d.id)){PIC.delete(d.id);fbDoc('pics',d.id).get({source:'server'}).catch(()=>{})}
     if(v.deleted){M[c].delete(d.id);v.del?TRASH[c].set(d.id,r):TRASH[c].delete(d.id)}else{M[c].set(d.id,r);TRASH[c].delete(d.id)}
     if(d.metadata.hasPendingWrites){W[c].add(d.id);continue}
     W[c].delete(d.id);const k=c+'/'+d.id,e=OUT[k];
@@ -575,7 +583,7 @@ async function listenFirebase(u){
     fbShow(c);if(copy)ready(c); /* this phone has a complete copy: open at once, internet or not */
     /* the server's replies are complete up to "since", so only newer saves are asked for */
     const q=since?col.where('u','>',firebase.firestore.Timestamp.fromMillis(since)):col;
-    let first=1,mark=since,checked=0;
+    let first=1,mark=since,checked=0,flushed=false;
     fbUnsub.push(q.onSnapshot({includeMetadataChanges:true},snap=>{
       const ch=snap.docChanges();
       /* test counter (local test server only): documents the server sent */
@@ -585,10 +593,11 @@ async function listenFirebase(u){
       if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){for(const d of snap.docs){const t=d.get('u');if(t&&t.toMillis&&t.toMillis()>mark)mark=t.toMillis()}try{localStorage.setItem(sk,mark)}catch(e){}}
       if(!snap.metadata.fromCache&&!checked){checked=1;outCheck(c,W[c]);
         /* deleted records can be brought back for 30 days, then only an empty marker stays */
-        const old=[...TRASH[c].values()].filter(r=>r.del<Date.now()-30*864e5);if(old.length)fbWrite(old.map(r=>[c,{id:r.id,deleted:true}]))}
+        const old=[...TRASH[c].values()].filter(r=>r.del<Date.now()-30*864e5);if(c==='photos')old.forEach(r=>fbDoc('pics',r.id).delete().catch(()=>{}));if(old.length)fbWrite(old.map(r=>[c,{id:r.id,deleted:true}]))}
       /* never show an empty book just because the phone is offline */
       if(!snap.metadata.fromCache||M[c].size)ready(c);
       if(!snap.metadata.fromCache&&c==='settings')setsReady();
+      if(!snap.metadata.fromCache&&c==='photos'&&!flushed){flushed=true;picFlush()}
       if(loaded&&c!=='settings')refresh();
     },err=>{console.error(err);ready(c);banner('Could not reach your data. Check the connection; nothing is lost.')}));
   }
@@ -631,7 +640,7 @@ async function offerMove(){
   try{localStorage.setItem(flag,today())}catch(e){}
   if(!yes)return;
   const items=[];for(const c of COLS)for(const r of(Array.isArray(s[c])?s[c]:[]))if(r&&r.id&&!D[c].some(x=>x.id===r.id))items.push([c,r]);
-  try{await fbBulk(items,'Moving online…');toast(items.length+' records moved online')}catch(e){console.error(e);toast('Could not move everything. Try again later.')}
+  try{await fbBulk(items,'Moving online…');picFlush();toast(items.length+' records moved online')}catch(e){console.error(e);toast('Could not move everything. Try again later.')}
 }
 const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/wrong-password':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
 function pwForm(){
@@ -747,7 +756,7 @@ function trash(){
     for(const r of m.values())if(r.del>Date.now()-30*864e5)(g[r.del]??=[]).push([c,r])}
   return Object.entries(g).map(([t,l])=>{
     const cl=l.filter(x=>x[0]==='clients'),[c,r]=l[0],who=r.clientId?cname(r.clientId):'';
-    const what={sessions:'session',weights:'weight',measures:'measurements',exercises:'exercise',templates:'template'}[c];
+    const what={sessions:'session',weights:'weight',measures:'measurements',exercises:'exercise',templates:'template',photos:'photo'}[c];
     return{t:+t,l,name:cl.length>1?cl.length+' clients':cl.length?cl[0][1].name:r.name||r.n||who,info:cl.length>1?l.length+' records':cl.length?'Client'+(l.length>1?' and '+(l.length-1)+' records':''):l.length>1?l.length+' '+what+(what.endsWith('s')?'':'s'):what[0].toUpperCase()+what.slice(1)+(r.date?' of '+nice(r.date):'')+(r.kg?' · '+fmt(num(r.kg))+' kg':'')};
   }).sort((a,b)=>b.t-a.t);
 }
@@ -812,7 +821,8 @@ async function checkDb(b){
       for(const r of D[c]){n++;if(!on.has(r.id)){const o=JSON.parse(JSON.stringify(r));delete o.u;miss.push([c,o])}}
     }
     if(miss.length)fbWrite(miss);
-    const wait=outN(),e=$('#dbc');if(e)e.textContent=miss.length?miss.length+' record'+(miss.length>1?'s were':' was')+' missing and '+(miss.length>1?'are':'is')+' being sent now.':wait?'The server is there. '+wait+' change'+(wait>1?'s are':' is')+' still on the way.':'Checked: all '+n.toLocaleString()+' records are in the database.';
+    n+=D.photos.length;const lost=D.photos.length?await picCheck():0;
+    const wait=outN(),e=$('#dbc');if(e)e.textContent=lost?lost+' photo'+(lost>1?'s are':' is')+' not in the database and not on this phone. Open the app on the phone that took '+(lost>1?'them.':'it.'):miss.length?miss.length+' record'+(miss.length>1?'s were':' was')+' missing and '+(miss.length>1?'are':'is')+' being sent now.':wait?'The server is there. '+wait+' change'+(wait>1?'s are':' is')+' still on the way.':'Checked: all '+n.toLocaleString()+' records are in the database.';
   }catch(e){console.error(e);const x=$('#dbc');if(x)x.textContent='Could not reach the database. Nothing is lost; try again in a moment.'}
   b.disabled=false;b.textContent='Check again';
 }
@@ -990,7 +1000,14 @@ function backupCard(){
   ${mode==='fb'&&fbUser?`<h2>Account</h2><div class="card acct"><span>${COACH?'Signed in on this device':'Signed in as <b>'+esc(fbUser.email||'')+'</b>'}</span><span class="row"><button class="btn small" data-a="pw-form">Change password</button><button class="btn small" data-a="sign-out">Sign out</button></span></div>`:''}`;
 }
 async function downloadBackup(){
-  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data:{...D,settings:D.settings.filter(x=>x.id==='main')}},(k,v)=>k==='u'&&v&&typeof v==='object'?undefined:v,1),name='coach-book-backup-'+today()+'.json';
+  const data={...D,settings:D.settings.filter(x=>x.id==='main')};
+  if(D.photos.length){
+    const a=await choose('Put the '+D.photos.length+' client photo'+(D.photos.length>1?'s':'')+' in the backup file?',[['no','Without photos'],['yes','With photos (keep the file private)']]);if(!a)return;
+    if(a==='no')delete data.photos;
+    else{toast('Collecting photos…',60000);data.pics=[];for(const x of D.photos){const img=await picGet(x.id);img&&data.pics.push({id:x.id,img})}
+      if(data.pics.length<D.photos.length&&!(await ask((D.photos.length-data.pics.length)+' photos could not be loaded. Connect to the internet and try again, or save the file without them.','Save anyway')))return}
+  }
+  const text=JSON.stringify({app:'coachbook',v:1,saved:new Date().toISOString(),data},(k,v)=>k==='u'&&v&&typeof v==='object'?undefined:v,1),name='coach-book-backup-'+today()+'.json';
   const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
   if(dl){try{await dl.save({filename:name,data:new Blob([text],{type:'application/json'})})}catch(e){toast('Backup not saved');return}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
@@ -1007,13 +1024,16 @@ async function restoreBackup(file){
       const items=[],keep={};
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[]))if(r&&r.id){keep[c].add(String(r.id));items.push([c,r])}}
       for(const c of MUST)for(const r of D[c])if(!keep[c].has(String(r.id)))items.push([c,{id:r.id},1]);
+      /* a backup without photos leaves the photos alone, except those of clients it removes */
+      for(const r of D.photos)if(Array.isArray(d.photos)?!keep.photos.has(r.id):!keep.clients.has(r.clientId))items.push(['photos',{id:r.id},1]);
       await fbBulk(items,'Restoring…');
     }else if(online()){
       /* write every record of the backup, then remove online records that are not in it */
       const keep={};let n=0,total=COLS.reduce((t,c)=>t+(Array.isArray(d[c])?d[c].length:0),0);
       for(const c of COLS){keep[c]=new Set();for(const r of(Array.isArray(d[c])?d[c]:[])){if(!r||!r.id)continue;keep[c].add(r.id);if(!(await put(c,r)))throw 1;if(++n%10===0)toast('Restoring… '+n+' of '+total)}}
       for(const c of MUST)for(const r of D[c].slice())if(!keep[c].has(r.id))await del(c,r.id);
-    }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:c==='settings'?D[c]:[]);saveLocal();refresh()}
+    }else{COLS.forEach(c=>D[c]=Array.isArray(d[c])?d[c]:c==='settings'||c==='photos'?D[c]:[]);saveLocal();refresh()}
+    if(Array.isArray(d.pics))for(const x of d.pics)if(x&&x.id&&/^data:image\/(jpeg|png|webp);base64,/.test(x.img))await picSave(String(x.id),x.img);
     toast('Backup restored');
   }catch(e){console.error(e);toast(e===1||e&&e.code?'Restore stopped. Try again.':'That file is not a backup from this app')}
 }
@@ -1073,7 +1093,7 @@ function vClient(){
     const gain=x.last-x.first,pc=x.first>0?Math.round(gain/x.first*100):null;
     const base=x.max>0?Math.min(x.first,x.last)/x.max*100:0,top=x.max>0?Math.max(0,x.last-x.first)/x.max*100:0;
     return `<div class="xp"><div class="h"><button class="xn" data-a="ex-hist" data-n="${esc(x.n)}"><i class="gd" style="--gc:${GC[x.g]||'#7a8699'}"></i>${esc(x.n)}<span aria-hidden="true">›</span></button><span>${x.times} time${x.times>1?'s':''} · last ${esc(ago(x.lastD))}</span></div><div class="bar"><i class="base" style="width:${base.toFixed(1)}%"></i><i style="width:${top.toFixed(1)}%"></i></div><div class="v">${fmt(x.first)} → ${fmt(x.last)} ${esc(x.unit)}${gain>0?` <em>+${fmt(gain)} ${esc(x.unit)}${pc!=null?' ('+pc+'%)':''}</em>`:''}${x.max>x.last?' · best '+fmt(x.max)+' '+esc(x.unit):''}${x.times>1&&x.last===x.max&&x.last>x.first?' <span class="pr">Record</span>':''}${x.orm!=null?`<span class="orm">Est. max for 1 rep: ${fmt(x.orm)} kg</span>`:''}</div></div>`}).join('')}${xp.length>5?moreBtn('moreX',xp.length,'exercises'):''}</div>`:'<p class="empty">Progress shows up here after the first logged workout.</p>');
-  h+=measureCard(c);
+  h+=measureCard(c)+photoCard(c);
   h+=`<h2>Workout history</h2>`+(ss.length?`<div class="list">${ss.slice(0,S.moreH?9999:8).map(s=>sRow(s,1)).join('')}</div>${ss.length>8?moreBtn('moreH',ss.length,'sessions'):''}`:'<p class="empty">No workouts yet.</p>');
   return h;
 }
@@ -1139,6 +1159,123 @@ function progressText(c){
   if(xp.length){L.push('','Strength gains:');xp.forEach(x=>L.push(`• ${x.n}: ${fmt(x.first)} → ${fmt(x.last)} ${x.unit}`))}
   L.push('','Keep it up! 💪',COACH_NAME);
   return L.join('\n');
+}
+/* ---------- before / after photos ----------
+   optional, per client. "photos" holds date and side; the picture itself is in "pics" and is only
+   downloaded when the coach opens it. A copy stays on this phone until the database confirms it. */
+const SIDES={f:'Front',s:'Side',b:'Back'};
+const PIC=new Map();
+async function idb(m,f){
+  const d=await new Promise((ok,no)=>{const q=indexedDB.open(LS+'-pics',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+  return new Promise((ok,no)=>{const t=d.transaction('p',m),q=f(t.objectStore('p'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}});
+}
+function picSend(id,img){
+  if(mode!=='fb')return;const who=fbUser;PQ.add(id);syncChip();
+  fbDoc('pics',id).set({id,img,u:firebase.firestore.FieldValue.serverTimestamp()}).then(()=>{if(who!==fbUser)return;PQ.delete(id);syncChip();return idb('readwrite',o=>o.delete(id))}).catch(e=>console.error(e));
+}
+async function picSave(id,img){let kept=true;try{await idb('readwrite',o=>o.put(img,id))}catch(e){console.error(e);kept=false}
+  if(!kept&&mode!=='fb')return false;PIC.set(id,img);picSend(id,img);return true}
+async function picGet(id){
+  if(PIC.has(id))return PIC.get(id);
+  let v=null;try{v=await idb('readonly',o=>o.get(id))}catch(e){}
+  if(!v&&mode==='fb')for(const source of['cache','server']){try{const x=await fbDoc('pics',id).get({source});if(x.exists){v=x.get('img');break}}catch(e){}}
+  if(v)PIC.set(id,v);return v||null;
+}
+/* send again what an earlier visit could not confirm; forget pictures deleted on another phone */
+async function picFlush(){
+  try{let own=[];try{own=(JSON.parse(localStorage.getItem(LS)||'{}').photos||[]).map(x=>x.id)}catch(e){}
+    for(const id of await idb('readonly',o=>o.getAllKeys())){if(PQ.has(id))continue;
+      if(D.photos.some(x=>x.id===id))picSend(id,await idb('readonly',o=>o.get(id)));else if(!own.includes(id)&&!TRASH.photos.has(id))await idb('readwrite',o=>o.delete(id))}
+  }catch(e){console.error(e)}
+}
+/* which pictures does the server really have? Asks for the names only. Returns how many are lost */
+async function picCheck(){
+  const pid=FIREBASE.projectId,root=pid.startsWith('demo-')?'http://127.0.0.1:8080':'https://firestore.googleapis.com',have=new Set();let t='',lost=0;
+  do{const r=await fetch(root+'/v1/projects/'+pid+'/databases/(default)/documents/'+fbBase().split('/').map(encodeURIComponent).join('/')+'pics?pageSize=300&mask.fieldPaths=id'+(t?'&pageToken='+encodeURIComponent(t):''),{headers:{Authorization:'Bearer '+await fbUser.getIdToken()}});
+    if(!r.ok)throw new Error('pics '+r.status);const j=await r.json();(j.documents||[]).forEach(d=>have.add(d.name.split('/').pop()));t=j.nextPageToken||''}while(t);
+  for(const x of D.photos)if(!have.has(x.id)&&!PQ.has(x.id)){const v=await picGet(x.id);v?picSend(x.id,v):lost++}
+  return lost;
+}
+/* for good, no "Recently deleted": these are private pictures */
+async function picDel(ids){
+  for(const id of ids){PIC.delete(id);PQ.delete(id);try{await idb('readwrite',o=>o.delete(id))}catch(e){}if(mode==='fb')fbDoc('pics',id).delete().catch(e=>console.error(e))}
+  if(mode==='fb'){fbWrite(ids.map(id=>['photos',{id,deleted:true}]));fbShow('photos');refresh()}else for(const id of ids)await del('photos',id);
+}
+const picsOf=c=>D.photos.filter(x=>x.clientId===c.id).sort(byDate);
+function photoCard(c){
+  if(mode==='db')return'';
+  const l=picsOf(c),a=age(c.bd),young=a!=null&&a<18;if(young&&!l.length)return'';
+  return `<h2>Before / after photos</h2><div class="card"><p style="margin-top:0">${l.length?`<b>${l.length} photo${l.length>1?'s':''}</b> · last ${esc(ago(l.at(-1).date))}. Hidden until you open them.`:'Optional. Only if the client agrees. Only you can see them.'}</p>
+  <div class="row">${l.length?'<button class="btn main small" data-a="ph-open">Open photos</button>':''}${young?'':'<button class="btn small" data-a="ph-add">+ Add photo</button>'}</div></div>`;
+}
+async function photoForm(){
+  const c=client(S.client);
+  if(!c.pok){
+    if(!(await ask('Did '+first(c.name)+' agree that you keep photos of them here? Only you can see them, and you can erase them at any time.','Yes, they agreed')))return;
+    await put('clients',{...client(c.id),pok:today()});
+  }
+  newPic=null;const last=picsOf(c).at(-1);
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">Add photo</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  <form id="phf"><label class="btn wide pickpic" id="ph_l" tabindex="-1"><span>Take or choose a photo</span><input id="ph_f" type="file" accept="image/*"></label><img id="ph_p" class="shot" alt="The photo you chose" hidden>
+  <div class="two"><label class="f">Date<input id="ph_d" type="date" max="${today()}" value="${today()}"></label><label class="f">Side<select id="ph_s">${Object.entries(SIDES).map(([k,v])=>`<option value="${k}"${(last?last.side:'f')===k?' selected':''}>${v}</option>`).join('')}</select></label></div>
+  <p class="pct" style="margin-top:0">Same place, same light and same distance each time make the best comparison.</p>
+  <div class="foot"><button class="btn main" type="submit">Save photo</button></div></form>`);
+}
+/* smaller (about 200 KB) and redrawn, which also removes the place and phone details hidden in photo files */
+let newPic=null;
+async function shrink(file){
+  const u=URL.createObjectURL(file);
+  try{
+    const im=new Image();im.src=u;await im.decode();
+    for(let max=1280,q=.82;;max*=.85,q=Math.max(.6,q-.05)){
+      const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*k));cv.height=Math.max(1,Math.round(im.naturalHeight*k));
+      const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+      const d=cv.toDataURL('image/jpeg',q);if(d.length<3e5||max<400)return d;
+    }
+  }finally{URL.revokeObjectURL(u)}
+}
+async function choosePic(f){
+  if(!f)return;const p=$('#ph_p');newPic=null;p.hidden=true;$('#ph_l span').textContent='Preparing…';
+  try{const v=await shrink(f);if(!$('#ph_p'))return;newPic=v;$('#ph_p').src=v;$('#ph_p').hidden=false;$('#ph_l span').textContent='Choose another photo'}
+  catch(e){console.error(e);if($('#ph_l'))$('#ph_l span').textContent='Take or choose a photo';toast('This picture cannot be opened. Try another one.',3500)}
+}
+async function savePhoto(){
+  const v=newPic,d=$('#ph_d').value||today(),side=$('#ph_s').value;if(!v){toast('Choose a photo first');return}if(!okDate(d))return;
+  newPic=null;const id=uid(); /* the picture goes first, its entry in the list after */
+  if(!(await picSave(id,v))){newPic=v;toast('No space left on this phone');return}
+  if(await put('photos',{id,clientId:S.client,date:d,side,created:Date.now()})){closeLayer('sheet');toast('Photo saved')}
+}
+let cmp={side:null,a:null,b:null};
+function photoSheet(keep){
+  const c=client(S.client),all=picsOf(c);if(!all.length){closeLayer('sheet');return}
+  if(!keep)cmp={side:null,a:null,b:null};
+  const sides=Object.keys(SIDES).filter(k=>all.some(x=>x.side===k));if(!sides.includes(cmp.side))cmp.side=sides.slice().sort((a,b)=>all.filter(x=>x.side===b).length-all.filter(x=>x.side===a).length)[0];
+  const l=all.filter(x=>x.side===cmp.side),has=id=>l.some(x=>x.id===id);if(!has(cmp.a))cmp.a=l[0].id;if(!has(cmp.b))cmp.b=l.at(-1).id;
+  const near=d=>{const w=D.weights.filter(x=>x.clientId===c.id&&num(x.kg)!=null).map(x=>({k:num(x.kg),g:Math.abs(parse(x.date)-parse(d))/864e5})).sort((a,b)=>a.g-b.g)[0];return w&&w.g<=14?fmt(w.k)+' kg':''};
+  const box=(k,t)=>{const x=l.find(y=>y.id===cmp[k]);return `<div><img data-pic="${esc(x.id)}" alt="${t}, ${esc(niceY(x.date))}"><select data-cmp="${k}" aria-label="${t}">${l.map(y=>`<option value="${esc(y.id)}"${y.id===x.id?' selected':''}>${esc(niceY(y.date))}</option>`).join('')}</select><span>${near(x.date)||'&nbsp;'}</span></div>`};
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${esc(first(c.name))}’s photos</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  ${sides.length>1?`<div class="chips" role="group" aria-label="Side">${sides.map(k=>`<button data-a="ph-side" data-k="${k}" aria-pressed="${k===cmp.side}">${SIDES[k]}</button>`).join('')}</div>`:''}
+  ${l.length>1?`<div class="cmp">${box('a','Before')}${box('b','After')}</div><button class="btn wide" data-a="ph-share">Make a before / after picture</button>`:`<p class="sub">Add a second ${SIDES[cmp.side].toLowerCase()} photo later to compare before and after.</p>`}
+  <h2 style="font-size:20px;margin:18px 0 8px">All ${SIDES[cmp.side].toLowerCase()} photos</h2><div class="pgrid">${l.slice().reverse().map(x=>`<div><img data-pic="${esc(x.id)}" alt="${esc(niceY(x.date))}"><span>${esc(niceY(x.date))}</span><button class="rm" data-a="ph-del" data-id="${esc(x.id)}" aria-label="Erase photo of ${esc(niceY(x.date))}">×</button></div>`).join('')}</div>
+  <div class="foot"><button class="btn danger" data-a="ph-wipe">Erase all</button><button class="btn main" data-a="close">Close</button></div>`);
+  document.querySelectorAll('#sheet img[data-pic]').forEach(async im=>{const v=await picGet(im.dataset.pic);if(v)im.src=v;else{const n=document.createElement('p');n.className='nopic';n.textContent=navigator.onLine?'Not here yet. Open the app on the phone that took it.':'Needs internet to load';im.replaceWith(n)}});
+}
+async function sharePhotos(){
+  const l=picsOf(client(S.client)),A=l.find(x=>x.id===cmp.a),B=l.find(x=>x.id===cmp.b),va=await picGet(cmp.a),vb=await picGet(cmp.b);
+  if(!va||!vb){toast('Connect to the internet to load both photos');return}
+  if(document.fonts)await Promise.all(['800 60px "Barlow Condensed"','600 30px Barlow'].map(f=>document.fonts.load(f).catch(()=>{})));
+  const cv=document.createElement('canvas');cv.width=1080;cv.height=1350;const g=cv.getContext('2d');g.fillStyle='#111216';g.fillRect(0,0,1080,1350);
+  for(const[v,x,t,X]of[[va,A,'Before',36],[vb,B,'After',552]]){
+    const im=new Image();im.src=v;await im.decode();const W=492,H=1040,k=Math.max(W/im.naturalWidth,H/im.naturalHeight),w=W/k,h=H/k;
+    g.save();g.beginPath();g.roundRect(X,150,W,H,28);g.clip();g.drawImage(im,(im.naturalWidth-w)/2,(im.naturalHeight-h)/2,w,h,X,150,W,H);g.restore();
+    g.textAlign='left';g.fillStyle=t==='After'?'#ff7a45':'#fff';g.font='800 72px "Barlow Condensed",sans-serif';g.fillText(t,X,112);
+    g.textAlign='right';g.fillStyle='#b5b7c0';g.font='600 28px Barlow,sans-serif';g.fillText(niceY(x.date),X+W-4,108);
+  }
+  g.textAlign='left';g.fillStyle='#fff';g.font='800 52px "Barlow Condensed",sans-serif';g.fillText(COACH_NAME,36,1280);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));pic=new File([blob],'before-after.jpg',{type:'image/jpeg'});
+  openLayer('ask',`<div class="ph"><h2>Before / after</h2><button class="x" data-a="ask-close" aria-label="Close">×</button></div><img class="shot" id="pic" alt="Before and after picture"><p class="sub" style="margin-top:12px">No client name on it. Ask ${esc(first(cname(S.client)))} before you post it anywhere.</p>
+  <div class="foot"><button class="btn main" data-a="pic-share">${navigator.canShare?'Send picture':'Save picture'}</button></div>`);
+  $('#pic').src=URL.createObjectURL(blob);
 }
 /* ---------- progress picture (made on the phone, 4:5 for WhatsApp and Instagram) ---------- */
 let pic=null;
@@ -1613,7 +1750,7 @@ document.addEventListener('click',async ev=>{
     case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
     case'toggle-off':S.showOff=!S.showOff;render();break;
-    case'del-c':{const c=client($('#cf').dataset.id);if(await ask('Delete '+c.name+' and all their workouts, weights and measurements?'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
+    case'del-c':{const c=client($('#cf').dataset.id);if(await ask('Delete '+c.name+' and all their workouts, weights, measurements and photos?'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
     case'weigh':weightForm();break;
     case'del-w':if(await ask('Delete this weight entry?'))await del('weights',id);break;
     case'log':newSession({status:'done'});break;
@@ -1684,6 +1821,12 @@ document.addEventListener('click',async ev=>{
     case'remind':remindSheet();break;
     case'reminded':{const x=D.sessions.find(s=>s.id===id);if(x&&!x.rem){await put('sessions',{...x,rem:1});if(!$('#sheet').hidden)remindSheet()}break}
     case'edit-w':weightForm(id);break;
+    case'ph-add':photoForm();break;
+    case'ph-open':photoSheet();break;
+    case'ph-side':cmp={side:b.dataset.k,a:null,b:null};photoSheet(1);break;
+    case'ph-share':sharePhotos();break;
+    case'ph-del':if(await ask('Erase this photo for good? It cannot be brought back.','Erase')){await picDel([id]);photoSheet(1);toast('Photo erased')}break;
+    case'ph-wipe':{const c=client(S.client),l=picsOf(c);if(await ask('Erase all '+l.length+' photos of '+c.name+' for good? They cannot be brought back.','Erase all')){await picDel(l.map(x=>x.id));const o={...client(c.id)};delete o.pok;await put('clients',o);closeLayer('sheet');toast('All photos erased')}break}
     case'edit-m':measureForm(id);break;
     case'go-s':{const x=D.sessions.find(s=>s.id===id);if(x){openSession(x);startPlanned()}break}
     case'undel':undelete(+b.dataset.t);break;
@@ -1702,8 +1845,8 @@ document.addEventListener('input',e=>{
   else if(draft&&t.closest&&t.closest('#sheet')){syncDraft();keepDraft()}
   else if(t.id&&t.id.startsWith('t_')&&t.id.slice(2) in TS&&S.view==='tools'){TS[t.id.slice(2)]=t.value;vTools($('#main'))}
 });
-document.addEventListener('change',e=>{if(e.target.id==='bk-in'){const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
-document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight(f);else if(f.id==='pf')savePw();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure(f);else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
+document.addEventListener('change',e=>{if(e.target.id==='bk-in'){const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='ph_f')choosePic(e.target.files[0]);else if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=e.target.value;photoSheet(1)}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight(f);else if(f.id==='pf')savePw();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure(f);else if(f.id==='phf')savePhoto();else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeTop();return}
   /* Enter jumps to the next box while typing a workout */
