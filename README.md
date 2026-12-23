@@ -9,6 +9,12 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Ready-made workout templates (Push, Pull, Legs, Full body, Glutes, Fat-loss circuit…) and your own saved templates
 - Fills in last time's numbers and best weight when you add an exercise, and can repeat a whole workout in one tap
 - A note per exercise (seat height, grip…) that comes back next time, and the full history of each exercise per client
+- Live workout: tap a set number when it is done, the rest timer starts by itself and the screen stays on; +2.5 / −2.5 kg changes every remaining set in one tap; a summary with new records at the end
+- Client notes (injuries) shown at the top of the client page and inside every workout
+- Plans repeat on several days a week (Mon/Wed/Fri…), with a warning when another client has the same time
+- One tap to WhatsApp: session reminder, workout summary, and a progress picture (with or without body weight). The coach's own workout notes are never included
+- Charts for body weight and for each exercise, and 12 weeks of consistency
+- The phone's back button goes back inside the app
 - A workout being typed is kept if the phone locks or the page closes, and closing it asks before losing anything
 - Celebrates new personal records, shows total kg lifted, and estimates the max for one rep
 - Rest timer with sound and vibration inside every workout
