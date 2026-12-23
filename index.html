@@ -153,7 +153,7 @@ details summary{cursor:pointer;color:var(--brand-t);font-weight:600;min-height:4
 .day[aria-pressed=true] .dots i{background:#fff}
 .day .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
 .day .dots i{width:6px;height:6px;border-radius:50%;background:var(--brand)}
-.day .dots i.p{background:var(--warn)}.day .dots i.m{background:var(--mute)}
+.day[aria-pressed=true] .dots i.p{background:transparent}.day .dots i.m{background:var(--mute)}
 .seg.three{grid-template-columns:repeat(3,1fr)}.pill.missed{color:var(--mute)}.srow.missed .w b{color:var(--mute)}
 .wlog .ed{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:0;padding:0;min-height:40px;text-align:start;color:var(--ink);font-size:14px}
 .mon{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 2px 0;font-size:14px;color:var(--mute)}.mon b{color:var(--ink)}
@@ -195,6 +195,11 @@ label.f{display:block;margin-bottom:12px;font-size:14px;font-weight:600;color:va
 label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:5px;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:16px;font-weight:400;color:var(--ink)}
 label.f textarea{min-height:90px;resize:vertical}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn.big small{display:block;font:500 13px/1.2 Barlow,sans-serif;opacity:.85;margin-top:2px;letter-spacing:0}
+.acts{margin:0 0 12px}.acts .btn{flex:1 1 130px;padding-inline:10px}.useplan .btn{flex:none;white-space:nowrap}
+.useplan{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--brand);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
+.mon i,.day .dots i.p{box-sizing:border-box}.mon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-inline-end:5px}
+.mon i.p,.day .dots i.p{background:transparent;border:1.5px solid currentColor}.mon i.m{background:var(--mute);opacity:.6}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;margin-bottom:12px}
 .seg button{border:0;background:none;min-height:42px;border-radius:9px;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -323,8 +328,8 @@ body.auth nav.tabs{display:none}
 .hrow>span:first-child{display:grid;gap:2px}.hrow b{font-weight:700}.hrow span span{font-size:14px;color:var(--mute)}
 .hrow .hn{font-style:italic}
 .pwrap{position:relative;display:block}
-.pwrap input{padding-inline-end:76px!important;font-size:18px!important;letter-spacing:.04em}
-.eye{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);margin-top:2.5px;border:0;background:var(--soft);border-radius:10px;min-height:36px;padding:0 12px;font-size:14px;font-weight:700;color:var(--ink)}
+.pwrap input{padding-inline-end:82px!important;min-height:54px!important;font-size:20px!important;letter-spacing:.04em}
+.eye{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);margin-top:2.5px;border:0;background:var(--soft);border-radius:10px;min-height:44px;padding:0 14px;font-size:15px;font-weight:700;color:var(--ink)}
 .care{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--warn) 13%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);font-size:15px;white-space:pre-wrap}
 .care svg{flex:none;width:20px;height:20px;margin-top:2px;stroke:var(--warn);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #sheet .care{margin:0 0 12px;max-height:120px;overflow:auto}
@@ -714,10 +719,10 @@ async function offerMove(){
   const items=[];for(const c of COLS)for(const r of(Array.isArray(s[c])?s[c]:[]))if(r&&r.id&&!D[c].some(x=>x.id===r.id))items.push([c,r]);
   try{await fbBulk(items,'Moving online…');picFlush();toast(items.length+' records moved online')}catch(e){console.error(e);toast('Could not move everything. Try again later.')}
 }
-const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/wrong-password':COACH?'Wrong password. Try again.':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
+const AUTH_ERR={'auth/invalid-credential':COACH?'Wrong password. Try again. Tap Show to see what you type, and check the capital letters.':'Wrong email or password.','auth/wrong-password':COACH?'Wrong password. Try again. Tap Show to see what you type, and check the capital letters.':'Wrong email or password.','auth/user-not-found':'No account with this email. Tap Create account.','auth/invalid-email':'That email does not look right.','auth/email-already-in-use':'This email already has an account. Sign in instead.','auth/weak-password':'Use a password with at least 6 characters.','auth/missing-password':'Type your password.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again.'};
 function pwForm(){
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">Change password</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
-  <form id="pf"><input type="email" autocomplete="username" value="${esc(fbUser.email||'')}" hidden readonly>
+  <form id="pf"><input type="text" autocomplete="username" value="${esc(COACH?COACH_NAME:fbUser.email||'')}" hidden readonly>
   <label class="f">Password now<input id="p_old" type="password" autocomplete="current-password" required autofocus></label>
   <label class="f">New password<input id="p_new" type="password" autocomplete="new-password" required placeholder="At least 8 characters"></label>
   <label class="f">New password again<input id="p_new2" type="password" autocomplete="new-password" required></label>
@@ -739,11 +744,12 @@ function vLogin(m){
     const hr=new Date().getHours();
     m.innerHTML=`<section class="hero login">${PLATE}<p class="hi">${hr<12?'Good morning':hr<18?'Good afternoon':'Good evening'}, welcome back</p><h1>${COACH_NAME}</h1><p>Type your password to open your clients, workouts and progress.</p></section>
     <form id="af" class="card pw" novalidate>
-    <input id="a_email" type="email" autocomplete="username" value="${esc(COACH)}" hidden readonly>
-    <label class="f">Password<span class="pwrap"><input id="a_pass" type="password" autocomplete="current-password" required autofocus enterkeyhint="go"><button type="button" class="eye" data-a="pw-eye" aria-label="Show password" aria-pressed="false">Show</button></span></label>
+    <!-- the phone offers to save the password under this name, not under the long login email -->
+    <input type="text" name="username" autocomplete="username" value="${esc(COACH_NAME)}" hidden readonly>
+    <label class="f">Password<span class="pwrap"><input id="a_pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required autofocus enterkeyhint="go"><button type="button" class="eye" data-a="pw-eye" aria-label="Show password" aria-pressed="false">Show</button></span></label>
     <p id="a_err" class="aerr" role="alert" hidden></p>
     <button class="btn main big" type="submit" style="width:100%">Open my book</button>
-    <p class="sub" style="margin:14px 0 0;text-align:center">You stay signed in on this phone. Forgot the password? Ask the person who set up the app.</p></form>`;
+    <p class="sub" style="margin:14px 0 0;text-align:center">Only once: after this, the app opens by itself on this phone. If the phone offers to save the password, say yes.</p><p class="sub" style="margin:8px 0 0;text-align:center">Forgot it? Ask the person who set up the app.</p></form>`;
     return;
   }
   const up=authMode==='up';
@@ -759,7 +765,8 @@ async function doAuth(){
   const em=COACH||$('#a_email').value.trim(),pw=$('#a_pass').value,err=$('#a_err'),btn=$('#af button[type=submit]');
   if(!pw){err.textContent='Type your password.';err.hidden=false;return}
   err.hidden=true;btn.disabled=true;btn.textContent=COACH?'Opening…':btn.textContent;
-  try{authMode==='up'?await fb.auth.createUserWithEmailAndPassword(em,pw):await fb.auth.signInWithEmailAndPassword(em,pw)}
+  try{authMode==='up'?await fb.auth.createUserWithEmailAndPassword(em,pw):await fb.auth.signInWithEmailAndPassword(em,pw).catch(e=>{const t=pw.trim(); /* phone keyboards like to add a space at the end */
+    if(t&&t!==pw&&/credential|password/.test(e.code||''))return fb.auth.signInWithEmailAndPassword(em,t);throw e})}
   catch(e){err.textContent=AUTH_ERR[e.code]||'Could not sign in. Try again.';err.hidden=false;btn.disabled=false;if(COACH){btn.textContent='Open my book';$('#a_pass').select()}}
 }
 async function resetPass(){
@@ -1054,7 +1061,7 @@ function vToday(){
   <div class="stats"><div class="stat"><b>${tod.length?tod.filter(s=>s.status==='done').length+'/'+tod.length:0}</b><span>${tod.length?'sessions done today':'sessions today'}</span></div><div class="stat"><b>${wk}</b><span>workouts this week</span></div><div class="stat"><b>${active.length}</b><span>active clients</span></div></div>
   ${up?`<button class="up" data-a="${up.date===t?'go-s':'open-s'}" data-id="${esc(up.id)}"><span class="t">${esc(up.time||'–')}</span><span><b>${esc(cname(up.clientId))}</b><span>Next up · ${up.date===t?'today':esc(nice(up.date))}${(up.ex||[]).length?' · '+up.ex.length+' exercises':''}</span></span><span class="go">${up.date===t?'Start':'Open'}</span></button>`:''}</section>`;
   if(!D.clients.length)return h+`<div class="card" style="margin-top:14px"><h2 style="margin-top:0">Welcome</h2><p>Start by adding your first client. Then you can log their workouts, track their weight and put their sessions in your calendar.</p><button class="btn main big" data-a="new-c">Add your first client</button></div>`+backupCard();
-  h+=`<div class="row"><button class="btn main big" data-a="log">Log a workout</button><button class="btn big" data-a="plan">Plan a session</button></div>`;
+  h+=`<div class="row"><button class="btn main big" data-a="log">Log a workout<small>what was done</small></button><button class="btn big" data-a="plan">Plan a session<small>for later</small></button></div>`;
   if(backupDue())h+=`<button class="nudge" data-a="bk-dl"><b>Back up your data</b><span>${lastBackup()?'Last backup '+esc(ago(lastBackup())):'No backup yet'}. Tap to download one now.</span></button>`;
   h+=`<h2>Today${tod.length?` <span class="n">${tod.length}</span>`:''}</h2>`+(tod.length?(()=>{const l=tod.filter(isPlan),d=tod.filter(s=>!isPlan(s)),row=l=>`<div class="list">${l.map(s=>sRow(s)).join('')}</div>`;
     /* what is still to do comes first; finished sessions fold away when there are several */
@@ -1439,8 +1446,9 @@ function vCal(){
   const dn=[];for(let i=0;i<7;i++)dn.push(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'narrow'}));
   const list=(cnt[S.day]||[]).sort(byDate);
   return `<div class="calw"><div class="calh"><button class="x" data-a="mon" data-n="-1" aria-label="Previous month">‹</button><h1>${esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</h1><button class="x" data-a="mon" data-n="1" aria-label="Next month">›</button></div>
-  <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><b>${d.length}</b> done</span><span><b>${n(isPlan)}</b> planned</span><span><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
-  <div class="chead" style="margin-top:22px;align-items:center"><h2 style="margin:0">${esc(nice(S.day))}</h2><button class="btn main small" data-a="plan-day">+ Session</button></div>
+  <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><i></i><b>${d.length}</b> done</span><span><i class="p"></i><b>${n(isPlan)}</b> planned</span><span><i class="m"></i><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
+  <div class="chead" style="margin-top:22px;align-items:center"><h2 style="margin:0">${S.day===t?'Today, ':S.day===addDays(t,1)?'Tomorrow, ':''}${esc(nice(S.day))}</h2></div>
+  <div class="row acts" style="margin-top:10px">${S.day<=t?`<button class="btn main big" data-a="log-day">Log a workout<small>what was done</small></button>`:''}${S.day>=t?`<button class="btn${S.day>t?' main':''} big" data-a="plan-day">Plan a session<small>${S.day>t?'on this day':'for later today'}</small></button>`:''}</div>
   <div class="list" style="margin-top:10px">${list.length?list.map(s=>sRow(s)).join(''):'<p class="empty">Nothing on this day.</p>'}</div>
   ${S.day!==t||S.month!==t.slice(0,7)?'<button class="link" data-a="cal-today">Back to today</button>':''}`;
 }
@@ -1683,24 +1691,35 @@ function sessionSheet(){
     <input class="exnote" data-note="${ei}" value="${esc(e.note||'')}" placeholder="Note: seat 4, grip, tempo…" aria-label="Note for ${esc(e.n)}" autocomplete="off">
     <div class="exa"><button type="button" class="link" data-a="add-set" data-ei="${ei}">+ Add set</button>${e.sets.some(s=>num(s.w)>0)?`<button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="-2.5" aria-label="2.5 kg less on every set of ${esc(e.n)}">−2.5 kg</button><button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="2.5" aria-label="2.5 kg more on every set of ${esc(e.n)}">+2.5 kg</button>`:''}</div></div>`;
   }).join('');
-  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isNew?(d.status==='done'?'Log workout':'Plan session'):'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isPlan(d)?(isNew?'Plan a session':'Planned session'):d.status==='missed'?'Missed session':isNew?'Log a workout':'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
+  ${isNew?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what was done.':'Write down what the client did.'}</p>`:''}
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${care(c)}
-  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p>
-  <div class="seg${isNew?'':' three'}" role="group" aria-label="Status"><button type="button" data-a="st" data-s="done" aria-pressed="${d.status==='done'}">Done</button><button type="button" data-a="st" data-s="planned" aria-pressed="${isPlan(d)}">Planned</button>${isNew?'':`<button type="button" data-a="st" data-s="missed" aria-pressed="${d.status==='missed'}">Missed</button>`}</div>
+  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>
+  ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big" data-a="start-s">${d.date<today()?'Write what was done':'Start workout'}</button>`:''}<button type="button" class="btn big" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button></div>`
+    :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn main big" data-a="start-s">Client came: write it</button>':''}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>`:''}
   ${isNew&&isPlan(d)?`<label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time and exercises.</p>`:''}`:''}
-  ${!isNew&&isPlan(d)&&d.date<=addDays(today(),1)?'<button type="button" class="btn main big wide" data-a="start-s" style="margin:0 0 10px">Start workout</button>':''}
-  <h2 style="font-size:18px;margin:6px 0 10px">Exercises${d.ex.length?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
+  <h2 style="font-size:18px;margin:6px 0 10px">Exercises${isPlan(d)&&!d.ex.length?' <small class="vol">you can add them later</small>':''}${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
   ${live&&all.length?`<div class="bar lp" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${ticked}"><i style="width:${ticked/all.length*100}%"></i></div>${ticked?'':'<p class="note1">Tap a set number when it is done. The rest timer starts by itself.</p>'}`:''}
-  ${exHtml||'<p class="empty" style="margin-bottom:10px">No exercises yet. Add them one by one, start from a template, or copy the last workout.</p>'}
-  <div class="row"><button type="button" class="btn main" data-a="pick" style="flex:1 1 100%">+ Add exercise</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${!d.ex.length&&lastW?`<button type="button" class="btn" data-a="copy-last" style="flex:1">Copy last workout</button>`:''}${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>
+  ${exHtml||(isPlan(d)?'':'<p class="empty" style="margin-bottom:10px">No exercises yet. Add them one by one, start from a template, or copy the last workout.</p>')}
+  <div class="row"><button type="button" class="btn${isPlan(d)?'':' main'}" data-a="pick" style="flex:1 1 100%">+ Add exercise</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${!d.ex.length&&lastW?`<button type="button" class="btn" data-a="copy-last" style="flex:1">Copy last workout</button>`:''}${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>
   ${d.status==='done'&&d.ex.length?`<div class="timerbar"><span>Rest after each set</span>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${restPref()===x}">${!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' min'}</button>`).join('')}</div>`:''}
-  <label class="f" style="margin-top:14px">Notes<textarea id="s_notes" placeholder="How it went, pain, energy…">${esc(d.notes||'')}</textarea></label>
+  <label class="f" style="margin-top:14px">Notes<textarea id="s_notes" placeholder="${isPlan(d)?'Anything to remember for this session…':'How it went, pain, energy…'}">${esc(d.notes||'')}</textarea></label>
+  ${!isNew&&d.status==='done'?'<button type="button" class="link" data-a="st" data-s="planned">Not done yet? Put it back as planned</button>':''}
   ${saved&&c?(d.status==='done'?sendBtn(c,workoutText(saved),'Send workout to '+first(c.name)):isPlan(d)&&d.date>=today()?sendBtn(c,remindText(c,saved),'Send a reminder to '+first(c.name)):''):''}
-  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-s">Delete</button>'}<button type="button" class="btn main" data-a="save-s">Save</button></div>`);
+  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-s">Delete</button>'}<button type="button" class="btn main" data-a="save-s">${!isPlan(d)?isNew||d.live?'Save workout':'Save':!isNew?'Save changes':d.rep?'Put '+repDates(d).length+' sessions in the calendar':'Put in the calendar'}</button></div>`);
 }
-/* a planned session becomes a live workout, with last time's numbers */
-function startPlanned(){
-  draft.status='done';draft.live=true;if(draft.date>today()){draft.date=today();toast('Moved to today')}
+/* logging a workout for someone who has a session planned that day: probably the same one */
+const plannedFor=d=>!d.id&&d.status==='done'&&d.clientId&&!d.apart?D.sessions.filter(s=>s.clientId===d.clientId&&s.date===d.date&&isPlan(s)).sort(byDate):[];
+const useHtml=d=>plannedFor(d).slice(0,3).map(s=>`<div class="useplan"><b>${esc(first(cname(s.clientId)))} has a session planned ${s.date===today()?'today':'that day'}${s.time?' at '+esc(s.time):''}</b><button type="button" class="btn main small" data-a="use-plan" data-id="${esc(s.id)}">Open it</button></div>`).join('');
+/* the workout being typed takes the place of the planned session, so there is never one of each */
+function joinPlan(s){draft.id=s.id;if(s.series)draft.series=s.series;if(s.time)draft.time=s.time;if(!(draft.notes||'').trim())draft.notes=s.notes||''}
+function usePlan(id){
+  const s=D.sessions.find(x=>x.id===id);if(!s||!draft)return;syncDraft();joinPlan(s);
+  if(!draft.ex.length)draft.ex=JSON.parse(JSON.stringify(s.ex||[]));startPlanned(1);
+}
+/* a planned session becomes a workout, with last time's numbers (ticked set by set when it is today) */
+function startPlanned(synced){
+  if(!synced)syncDraft();draft.status='done';if(draft.date>today()){draft.date=today();toast('Moved to today')}draft.live=draft.date===today();
       draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(!e.note&&l&&l.e.note)e.note=l.e.note}});rerenderSession();$('#sheet .panel').scrollTop=0;stayAwake();
 }
 /* ---------- planning ---------- */
@@ -1708,12 +1727,15 @@ const repDays=d=>d.days&&d.days.length?d.days:[dow(d.date||today())];
 function repDates(d){const o=[],st=d.date||today(),w=repDays(d);for(let i=0;i<(d.rep||0)*7;i++){const x=addDays(st,i);if(w.includes(dow(x)))o.push(x)}return o}
 const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 function clash(d){
-  if(!isPlan(d)||!d.time||!d.date)return'';
+  if(!isPlan(d)||!d.date)return'';
+  const own=!d.id&&d.clientId&&!d.rep&&D.sessions.find(s=>s.clientId===d.clientId&&s.date===d.date&&isPlan(s));
+  if(own)return first(cname(d.clientId))+' already has a session planned that day'+(own.time?' ('+own.time+')':'');
+  if(!d.time)return'';
   const on=new Set(!d.id&&d.rep?repDates(d):[d.date]);
   const l=D.sessions.filter(s=>s.id!==d.id&&s.time&&s.status!=='missed'&&on.has(s.date)&&s.clientId!==d.clientId&&Math.abs(mins(s.time)-mins(d.time))<60).sort(byDate);
   return l.length?'Less than an hour from '+[...new Set(l.slice(0,3).map(s=>cname(s.clientId)+' ('+(on.size>1?nice(s.date)+', ':'')+s.time+')'))].join(', ')+(l.length>3?' and '+(l.length-3)+' more':''):'';
 }
-function showClash(){const e=$('#s_clash');if(e&&draft){e.textContent=clash(draft);e.hidden=!e.textContent}}
+function showClash(){const e=$('#s_clash');if(e&&draft){$('#s_use').innerHTML=useHtml(draft);e.textContent=clash(draft);e.hidden=!e.textContent}}
 /* ---------- reminders ---------- */
 const remindDay=()=>[addDays(today(),1),today()].map(d=>({d,l:D.sessions.filter(s=>s.date===d&&isPlan(s)&&client(s.clientId)).sort(byDate)})).find(x=>x.l.length);
 function remindSheet(){
@@ -1759,7 +1781,16 @@ async function saveSession(){
   syncDraft();const d=draft;
   if(!d.clientId){toast('Choose a client');return}
   if(!d.date){toast('Choose a date');return}
-  if(d.status==='done'&&d.date>today()){toast('That date is in the future. Choose Planned, or change the date.',4000);return}
+  if(d.status==='done'&&d.date>today()){
+    if(d.id){toast('That day has not come yet. Change the date.',4000);return}
+    if(await ask('That day has not come yet. Plan this session instead?','Plan it')&&draft===d){d.status='planned';d.live=false;rerenderSession()}return}
+  if(!d.id&&isPlan(d)&&d.date<today()){
+    const a=await choose('That day has already passed',[['done','The session was done: write it down'],['keep','Put it in the calendar anyway']]);if(!a||draft!==d)return;
+    if(a==='done'){d.status='done';d.live=false;d.rep=0;rerenderSession();return}}
+  const pl=plannedFor(d);
+  if(pl.length){
+    const a=await choose(first(cname(d.clientId))+' already has a session planned '+(d.date===today()?'today':'that day'),[...pl.slice(0,3).map(s=>[s.id,'It is this one'+(s.time?' ('+s.time+')':'')+': mark it done']),['apart','No, it was an extra workout']]);
+    if(!a||draft!==d)return;if(a==='apart')d.apart=true;else{const x=pl.find(s=>s.id===a);joinPlan(x)}}
   /* some sets ticked, others not: were they really done? */
   const live=d.live&&d.status==='done',sets=d.ex.flatMap(e=>e.sets),tk=sets.filter(s=>s.ok&&filled(s)).length;
   let only=false;
@@ -1784,7 +1815,7 @@ async function saveSession(){
   const dates=n>1?repDates(d):[],rec={...base,id:d.id||d.nid||uid()};
   const ok=n>1?await putMany('sessions',dates.map(date=>({...base,id:uid(),date}))):more.length?await putMany('sessions',[rec,...more]):await put('sessions',rec);
   if(ok&&live&&tk){closeLayer('sheet');doneSheet(rec,prs);return}
-  if(ok){closeLayer('sheet');if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?dates.length+' sessions added':more.length?more.length+1+' sessions changed':d.status==='done'?'Workout saved':'Session saved')}
+  if(ok){closeLayer('sheet');if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?dates.length+' sessions added':more.length?more.length+1+' sessions changed':d.status==='done'?'Workout saved':d.status==='missed'?'Marked as missed':isNew?'In the calendar':'Session saved')}
 }
 /* end of a live workout: what was done, records, and one tap to send it */
 function doneSheet(s,prs){
@@ -1855,9 +1886,12 @@ document.addEventListener('click',async ev=>{
     case'plan':newSession({status:'planned',date:today()});break;
     case'log-c':newSession({clientId:S.client,status:'done'});break;
     case'repeat':{const l=lastDone(S.client);newSession({clientId:S.client,status:'done',ex:(l.ex||[]).map(e=>({...e,sets:(e.sets||[]).map(s=>({...s}))}))});break}
-    case'plan-day':newSession({status:S.day<today()?'done':'planned',date:S.day});break;
+    case'plan-day':newSession({status:'planned',date:S.day});break;
+    case'log-day':newSession({status:'done',date:S.day});break;
+    case'use-plan':usePlan(id);break;
     case'open-s':{const ss=D.sessions.find(s=>s.id===id);if(!ss)break;if(!$('#sheet').hidden&&!draft)closeLayer('sheet');openSession(ss);break}
-    case'st':draft.status=b.dataset.s;if(draft.status!=='done')draft.live=false;if(draft.status==='done'&&draft.date===today()&&!draft.id)draft.live=true;rerenderSession();break;
+    case'st':if(b.dataset.s==='missed'&&draft.id){syncDraft();draft.status='missed';draft.live=false;saveSession();break}
+      draft.status=b.dataset.s;if(draft.status!=='done')draft.live=false;if(draft.status==='done'&&draft.date===today()&&!draft.id)draft.live=true;rerenderSession();break;
     case'add-set':{const e=draft.ex[+b.dataset.ei],l=e.sets.at(-1);e.sets.push(l?bare(l):blankSets(e.k)[0]);rerenderSession();break}
     case'rm-set':draft.ex[+b.dataset.ei].sets.splice(+b.dataset.si,1);rerenderSession();break;
     case'rm-ex':draft.ex.splice(+b.dataset.ei,1);rerenderSession();break;
