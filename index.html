@@ -198,6 +198,10 @@ label.f textarea{min-height:90px;resize:vertical}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .btn.big small{display:block;font:500 13px/1.2 Barlow,sans-serif;opacity:.85;margin-top:2px;letter-spacing:0}
 .acts{margin:0 0 12px}.acts .btn{flex:1 1 130px;padding-inline:10px}.useplan .btn{flex:none;white-space:nowrap}
+.usual{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.usual button{min-height:44px;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:15px;font-weight:600}
+.usual button:active{background:var(--soft)}.acts .btn.wide{flex:1 1 100%}.btn.same small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.who1{margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:0 14px}.who1 summary{display:flex;align-items:center;gap:5px;min-height:48px;cursor:pointer;list-style:none}.who1 summary::-webkit-details-marker{display:none}.who1 summary span{margin-inline-start:auto;color:var(--brand-t);font-weight:600}
+.rep{margin-bottom:12px}
 .useplan{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--brand);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
 .mon i,.day .dots i.p{box-sizing:border-box}.mon i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-inline-end:5px}
 .mon i.p,.day .dots i.p{background:transparent;border:1.5px solid currentColor}.mon i.m{background:var(--mute);opacity:.6}
@@ -1077,7 +1081,7 @@ function render(){armBack();
 const moreBtn=(k,n,w)=>`<button class="link" data-a="more" data-k="${k}">${S[k]?'Show fewer':'Show all '+n+' '+w}</button>`;
 function sRow(s,showDate){
   const n=(s.ex||[]).length;
-  const sum=n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):(s.notes||'No exercises yet');
+  const sum=n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):s.notes||(isPlan(s)?s.date<=today()?'Tap to write what you did':'Tap to open':'No details');
   const st=!isPlan(s)?s.status:s.date<today()?'late':'plan';
   return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate===1?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(showDate===2?nice(s.date)+(s.date.slice(0,4)===today().slice(0,4)?'':' '+s.date.slice(0,4)):cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':'Planned'}</span></button>`;
 }
@@ -1724,11 +1728,23 @@ document.addEventListener('visibilitychange',()=>{stayAwake();if(document.visibi
   newDay()}});
 let away=0,choosing=false; /* choosing: the phone's file window is open */
 $('#bk-in').addEventListener('cancel',()=>choosing=false);
+/* the workout before this one (an older day does not copy a newer workout) */
+const lastFull=d=>{const l=d.clientId?D.sessions.filter(s=>s.clientId===d.clientId&&s.status==='done'&&s.id!==d.id&&(s.ex||[]).length).sort(byDate):[];return l.filter(s=>s.date<=d.date).at(-1)||l.at(-1)||null};
+/* one tap to add: what this client does most, or for a new client what is done most in the gym */
+function usual(d){
+  if(!d.clientId)return[];const n=new Map(),have=new Set(d.ex.map(e=>e.n)),all=new Set(allEx().map(e=>e.n));
+  const count=l=>l.forEach(s=>(s.ex||[]).forEach(e=>all.has(e.n)&&n.set(e.n,(n.get(e.n)||0)+1))),done=D.sessions.filter(s=>s.status==='done').sort(byDate);
+  count(done.filter(s=>s.clientId===d.clientId).slice(-20));if(n.size<4)count(done.slice(-60));
+  const l=[...n].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  for(const x of['Leg press','Chest press machine','Lat pulldown','Seated cable row','Leg extension','Plank','Treadmill'])if(l.length<7&&all.has(x)&&!l.includes(x))l.push(x);
+  return l.filter(x=>!have.has(x)).slice(0,8);
+}
 function sessionSheet(){
   const d=draft,isNew=!d.id;
   const opts=D.clients.filter(c=>!c.off||c.id===d.clientId).sort((a,b)=>a.name.localeCompare(b.name));
-  const vol=volume(d.ex),lastW=d.clientId?D.sessions.filter(s=>s.clientId===d.clientId&&s.status==='done'&&s.id!==d.id&&(s.ex||[]).length).sort(byDate).at(-1):null;
+  const vol=volume(d.ex),lastW=lastFull(d);
   const live=d.live&&d.status==='done',all=d.ex.flatMap(e=>e.sets),ticked=all.filter(s=>s.ok).length;
+  const fold=!isNew&&d.status==='done',log=d.status==='done',us=log?usual(d):[];
   const c=client(d.clientId),saved=!isNew&&D.sessions.find(s=>s.id===d.id);
   const exHtml=d.ex.map((e,ei)=>{
     const prev=d.clientId?lastFor(d.clientId,e.n,d.id):null;
@@ -1744,21 +1760,23 @@ function sessionSheet(){
     <div class="exa"><button type="button" class="link" data-a="add-set" data-ei="${ei}">+ Add set</button>${e.sets.some(s=>num(s.w)>0)?`<button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="-2.5" aria-label="2.5 kg less on every set of ${esc(e.n)}">−2.5 kg</button><button type="button" class="btn" data-a="bump" data-ei="${ei}" data-n="2.5" aria-label="2.5 kg more on every set of ${esc(e.n)}">+2.5 kg</button>`:''}</div></div>`;
   }).join('');
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">${isPlan(d)?(isNew?'Plan a session':'Planned session'):d.status==='missed'?'Missed session':isNew?'Log a workout':'Workout'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
-  ${isNew?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what was done.':'Write down what the client did.'}</p>`:''}
-  <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${care(c)}
-  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>
-  ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big" data-a="start-s">${d.date<today()?'Write what was done':'Start workout'}</button>`:''}<button type="button" class="btn big" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button></div>`
+  ${isNew?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what you did.':'Write down what the client did.'}</p>`:''}
+  ${fold?`<details class="who1"><summary><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}<span>Change</span></summary>`:''}
+  <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${fold?'':care(c)}
+  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
+  ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">Done, no details</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button></div>`
     :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn main big" data-a="start-s">Client came: write it</button>':''}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>`:''}
-  ${isNew&&isPlan(d)?`<label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time and exercises.</p>`:''}`:''}
-  <h2 style="font-size:18px;margin:6px 0 10px">Exercises${isPlan(d)&&!d.ex.length?' <small class="vol">you can add them later</small>':''}${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
+  ${isNew&&isPlan(d)?`<details class="fold rep"${d.rep?' open':''}><summary>Repeat every week</summary><label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time.</p>`:''}</details>`:''}
+  ${!log?(d.ex.length?`<p class="sub">Prepared: ${esc(d.ex.map(e=>e.n).join(', '))}</p>`:''):`<h2 style="font-size:18px;margin:6px 0 10px">What we did${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
   ${live&&all.length?`<div class="bar lp" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${ticked}"><i style="width:${ticked/all.length*100}%"></i></div>${ticked?'':'<p class="note1">Tap a set number when it is done. The rest timer starts by itself.</p>'}`:''}
-  ${exHtml||(isPlan(d)?'':'<p class="empty" style="margin-bottom:10px">No exercises yet. Add them one by one, start from a template, or copy the last workout.</p>')}
-  <div class="row"><button type="button" class="btn${isPlan(d)?'':' main'}" data-a="pick" style="flex:1 1 100%">+ Add exercise</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${!d.ex.length&&lastW?`<button type="button" class="btn" data-a="copy-last" style="flex:1">Copy last workout</button>`:''}${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>
+  ${exHtml}${!d.ex.length&&lastW?`<button type="button" class="btn main big wide same" data-a="copy-last">Same as last time<small>${esc(lastW.ex.slice(0,3).map(e=>e.n).join(', '))}${lastW.ex.length>3?' +'+(lastW.ex.length-3):''} · ${esc(nice(lastW.date))}</small></button>`:''}
+  ${us.length?`<p class="note1" style="margin:10px 0 6px">${d.ex.length?'Tap to add more':'Or tap what you did'}</p><div class="usual">${us.map(n=>`<button type="button" data-a="add-u" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
+  <div class="row"><button type="button" class="btn" data-a="pick" style="flex:1 1 100%">${us.length?'Other exercise…':'+ Add exercise'}</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>`}
   ${d.status==='done'&&d.ex.length?`<div class="timerbar"><span>Rest after each set</span>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${restPref()===x}">${!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' min'}</button>`).join('')}</div>`:''}
-  <label class="f" style="margin-top:14px">Notes<textarea id="s_notes" placeholder="${isPlan(d)?'Anything to remember for this session…':'How it went, pain, energy…'}">${esc(d.notes||'')}</textarea></label>
+  ${log||d.notes?`<label class="f" style="margin-top:14px">${log&&!d.ex.length?'Or just write it':'Notes'}<textarea id="s_notes" placeholder="${log&&!d.ex.length?'Legs, 20 min treadmill, felt strong…':'How it went, pain, energy…'}">${esc(d.notes||'')}</textarea></label>`:''}
   ${!isNew&&d.status==='done'?'<button type="button" class="link" data-a="st" data-s="planned">Not done yet? Put it back as planned</button>':''}
   ${saved&&c?(d.status==='done'?sendBtn(c,workoutText(saved),'Send workout to '+first(c.name)):isPlan(d)&&d.date>=today()?sendBtn(c,remindText(c,saved),'Send a reminder to '+first(c.name)):''):''}
-  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-s">Delete</button>'}<button type="button" class="btn main" data-a="save-s">${!isPlan(d)?isNew||d.live?'Save workout':'Save':!isNew?'Save changes':d.rep?'Put '+repDates(d).length+' sessions in the calendar':'Put in the calendar'}</button></div>`);
+  <div class="foot">${isNew?'':'<button type="button" class="btn danger" data-a="del-s">Delete</button>'}<button type="button" class="btn main" data-a="save-s">${!isPlan(d)?isNew||d.live||saved&&saved.status!=='done'?'Save workout':'Save':!isNew?'Save changes':d.rep?'Put '+repDates(d).length+' sessions in the calendar':'Put in the calendar'}</button></div>`);
 }
 /* logging a workout for someone who has a session planned that day: probably the same one */
 const plannedFor=d=>!d.id&&d.status==='done'&&d.clientId&&!d.apart?D.sessions.filter(s=>s.clientId===d.clientId&&s.date===d.date&&isPlan(s)).sort(byDate):[];
@@ -1973,9 +1991,11 @@ document.addEventListener('click',async ev=>{
     case'measure':measureForm();break;
     case'del-m':if(await ask('Delete these measurements?'))await del('measures',id);break;
     case'mv-ex':{const i=+b.dataset.ei;if(i>0){const x=draft.ex.splice(i,1)[0];draft.ex.splice(i-1,0,x);rerenderSession()}break}
-    case'copy-last':{const l=D.sessions.filter(s=>s.clientId===draft.clientId&&s.status==='done'&&s.id!==draft.id&&(s.ex||[]).length).sort(byDate).at(-1);if(l){draft.ex=l.ex.map(e=>({...e,sets:(e.sets||[]).map(s=>({...s}))}));rerenderSession();toast('Copied from '+nice(l.date))}break}
+    case'copy-last':{syncDraft();const l=lastFull(draft);if(l){draft.ex=l.ex.map(e=>({...e,sets:(e.sets||[]).map(s=>({...s}))}));rerenderSession();toast('Copied from '+nice(l.date))}break}
     case'tpl-list':tplSheet(false);break;
     case'tpl-pick':tplSheet(true);break;
+    case'add-u':{const e=allEx().find(e=>e.n===b.dataset.n);if(e){syncDraft();addExercise(e);rerenderSession()}break}
+    case'quick-done':syncDraft();draft.status='done';draft.live=false;saveSession();break;
     case'tpl-view':{const t=findTpl(id,b.dataset.name);t&&tplView(t);break}
     case'tpl-use':{const t=findTpl(id,b.dataset.name);if(t){const n=useTpl(t);closeLayer('ask');rerenderSession();toast(n?t.name+': '+n+' exercises added':'Already in this workout')}break}
     case'tpl-start':{const t=findTpl(id,b.dataset.name);if(t){closeLayer('ask');newSession({status:'done'});useTpl(t);rerenderSession()}break}
