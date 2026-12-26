@@ -22,6 +22,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - After a bad connection, changes are sent within about 3 seconds of the internet coming back
 - Sessions can be marked as missed; a month summary in the calendar
 - Programs: each client's workouts (Push, Pull, Legs…) with weekdays, exercises, sets and reps. The workout of the day is ready on the client's page with the last numbers; the next program can be prepared in advance; each exercise shows better, same or less than last time
+- Machines in kilos or pounds: each exercise has its own kg / lb switch, remembered for next time. Weights are always saved in kg (`u:'lb'` on the exercise only changes how it is shown)
 - Planning asks only for client, date and time; logging offers "Same as last time" and the client's usual exercises in one tap, or "Done, no details"
 - Numbers brought over from an earlier workout must be confirmed exercise by exercise before the workout can be saved
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one
