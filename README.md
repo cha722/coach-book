@@ -4,7 +4,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 
 ## What it does
 
-- Keeps every client with phone, goal, start weight, goal weight, height and date of birth, with Call and WhatsApp buttons (local numbers get +961)
+- Keeps every client with phone, goal, start weight, goal weight, height and date of birth, with Call (phone or WhatsApp) and WhatsApp buttons (local numbers get +961)
 - Logs each workout from a library of about 250 gym machines and exercises (Chest, Back, Shoulders, Arms, Legs, Glutes, Core, Cardio, Functional, Mobility), with sets, reps and kg; filter by muscle or by equipment
 - Ready-made workout templates (Push, Pull, Legs, Full body, Glutes, Fat-loss circuit…) and your own saved templates
 - Fills in last time's numbers and best weight when you add an exercise, and can repeat a whole workout in one tap
@@ -26,7 +26,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - One arm or one leg at a time: any exercise can be written for each side (left and right), with a small moving figure. Bulgarian split squat, one-arm row and the like open that way by themselves
 - Train 2 or 3 clients at the same time: one tab per client in the workout window, a rest countdown for each, and exercises added for one or for all
 - Supersets and drop sets, in workouts, programs and templates
-- Rest time per client (−15s / +15s), with a ringtone at the end that also plays when the phone is locked or another app is open
+- Rest time per client (−15s / +15s), with a ringtone at the end that also plays when the phone is locked or another app is open, and a Stop button. With several clients, each has their own line. If the app is closed, the rest goes on when it is opened again (a closed web app cannot ring)
 - Pause: open workouts wait in a bar and go on later, without saving or losing them. A saved workout can also be continued
 - Prepare in advance: a program for one day, a week, a month or longer, with its sessions put in the calendar in one go
 - Client did not come: the same session goes to another day in two taps

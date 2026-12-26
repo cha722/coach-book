@@ -227,6 +227,7 @@ label.f textarea{min-height:90px;resize:vertical}
 .rstep{display:flex;align-items:center;gap:10px;width:100%}.rstep .btn{flex:1}.rstep b{min-width:84px;text-align:center;font:800 28px/1 var(--disp)}.timerbar .chk{width:100%}
 #held{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;z-index:9;display:flex;align-items:center;gap:12px;text-align:start;min-height:56px;padding:8px 8px 8px 16px;border:2px solid var(--brand);border-radius:18px;background:var(--deep);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}#held[hidden],body.auth #held,body.kb #held{display:none}#held span{flex:1;min-width:0}#held b{display:block;font:800 20px/1.1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#held i{font-style:normal;font-size:13px;opacity:.8}#held em{font-style:normal;font-weight:700;background:var(--brand);border-radius:12px;padding:10px 14px}
 body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer{bottom:calc(160px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer:not([hidden])~#toast{bottom:calc(226px + env(safe-area-inset-bottom))}body.hasheld #toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+.calls{display:grid;gap:10px;margin-top:6px}.calls .btn{display:flex;flex-direction:column;align-items:center;justify-content:center}.calls small{display:block;font-size:14px;font-weight:600;margin-top:2px}.calls .wa{background:#0f7a43;border-color:#0f7a43;color:#fff}
 .vm{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px}
 .gcal{margin-top:12px}
 .ckl{max-height:46vh;overflow:auto;margin-bottom:10px}.ckl .add{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800}.ckl [aria-pressed=true]{border-color:var(--brand)}.ckl [aria-pressed=true] .add{background:var(--brand);border-color:var(--brand);color:#fff}.ckl [aria-pressed=true] .add::after{content:"✓"}
@@ -261,7 +262,8 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 .pk.on .add{background:var(--brand);color:#fff}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
 .srow[hidden]{display:none}#toast.act:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:max-content;padding:8px 8px 8px 16px}#toast button{flex:none;pointer-events:auto;border:0;background:var(--brand);color:#fff;font-weight:700;border-radius:9px;min-height:44px;padding:0 14px;margin-inline-start:12px}#toast[hidden]{display:none}
-#timer{position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
+#timer{flex-direction:column;align-items:stretch!important;position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
+#timer .rr{display:flex;align-items:center;gap:6px}#timer .rr b{flex:1}#timer.two{border-radius:28px}#timer.two .rr.over{background:var(--brand);margin:-6px -6px 0 -18px;padding:6px 6px 6px 18px;border-radius:24px 24px 0 0}#timer .stp{background:#fff;color:#111216;padding:0 20px;min-width:84px;height:44px;font-size:17px}
 #timer[hidden]{display:none}
 .pickpic{position:relative;display:flex;align-items:center;justify-content:center;margin:0 0 12px;overflow:hidden}.pickpic input{position:absolute;inset:0;opacity:0;cursor:pointer}.pickpic:focus-within{outline:3px solid var(--brand);outline-offset:2px}
 #ph_p{max-height:46vh;object-fit:contain;margin-bottom:12px}
@@ -275,7 +277,7 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 #timer:not([hidden])~#toast{bottom:calc(164px + env(safe-area-inset-bottom))}.layer:not([hidden])~#timer:not([hidden])~#toast,body.kb #timer:not([hidden])~#toast{bottom:auto}
 #timer b{font-family:var(--disp);font-size:24px;font-weight:800;min-width:110px;font-variant-numeric:tabular-nums}
 #timer button{border:0;background:rgba(255,255,255,.12);color:#fff;min-width:44px;height:40px;border-radius:99px;font-weight:700}
-#timer.over{background:var(--brand)}
+#timer.over:not(.two){background:var(--brand)}
 .sub{color:var(--mute);font-size:14px;margin:-6px 0 10px}
 .nudge{display:block;width:100%;text-align:start;margin-top:12px;background:var(--panel);border:1px solid var(--warn);border-radius:16px;padding:12px 14px;min-height:56px}
 .nudge b{display:block;color:var(--warn)}.nudge span{font-size:14px;color:var(--mute)}
@@ -426,7 +428,7 @@ svg.wchart .tb{fill:var(--ink)}svg.wchart .tt{fill:var(--bg);font-size:12px;font
 <div id="sheet" class="layer" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetT"></div></div>
 <div id="pick" class="layer" hidden><div class="panel" role="dialog" aria-modal="true" aria-label="Choose exercises"></div></div>
 <div id="ask" class="layer" hidden><div class="panel" role="alertdialog" aria-modal="true"></div></div>
-<div id="timer" role="timer" aria-live="polite" hidden><b></b><button data-a="rest-add" aria-label="Add 30 seconds">+30s</button><button data-a="rest-stop" aria-label="Stop timer">×</button></div>
+<div id="timer" role="timer" hidden></div>
 <!-- outside the screens: they redraw themselves while the coach is choosing a file -->
 <input id="bk-in" type="file" accept=".json,application/json" aria-label="Backup file" hidden>
 <button id="held" data-a="resume" hidden><span></span><em>Continue</em></button>
@@ -1203,9 +1205,9 @@ function crewGo(){
   const i=crew.length;crew.push(...add);showCrew(i);
 }
 /* one workout is finished: the others stay open */
-function leaveWork(d){const nm=crew.length?crewName(d):'';
+function leaveWork(d){
   const i=crew.findIndex(x=>x.d===d);if(crew.length<2||i<0){crew=[];closeLayer('sheet');return}
-  crew.splice(i,1);restWho(nm);
+  crew.splice(i,1);restWho(d.clientId);
   if(d!==draft){ci=crew.findIndex(x=>x.d===draft);if(crew.length<2)crew=[];rerenderSession();return}
   const x=Math.min(i,crew.length-1);showCrew(x);if(crew.length<2){crew=[];rerenderSession()}
 }
@@ -1219,7 +1221,7 @@ async function closeSession(){
     if(crew.some(changedX)){
       const me=draft,a=await choose('Close without saving?',[['one','Close only '+crewName(me)],['all','Close all '+crew.length+' workouts']]);if(!a||draft!==me)return;
       if(a==='one'){leaveWork(me);return}}
-    crew=[];closeLayer('sheet');return}
+    closeLayer('sheet');return}
   if(draftChanged()&&!(await ask('Close without saving? What you typed in this workout will be lost.','Discard')))return;
   closeLayer('sheet');
 }
@@ -1404,7 +1406,7 @@ function vClient(){
   let h=`<button class="link back" data-a="go" data-v="clients">‹ All clients</button>
   <section class="hero phero"><div><div class="who">${avatar(c.name,1)}<div><h1>${esc(c.name)}</h1><p>${[age(c.bd)!=null?age(c.bd)+' years':'',c.goal,String(c.phone||'').replace(/ /g,'\u00a0'),c.start?'Since '+niceY(c.start):''].filter(Boolean).map(esc).join(' · ')}</p></div></div></div>
   ${w.pct!=null?`<div class="ring" role="img" aria-label="${w.pct.toFixed(0)}% to goal weight"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ff4a1c" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(314.16*w.pct/100).toFixed(1)} 314.16"/></svg><div><b>${w.pct.toFixed(0)}%</b><span>to goal</span></div></div>`:''}
-  <div class="hb"><button class="btn small" data-a="edit-c">Edit profile</button>${tel?`<a class="btn small" href="tel:${esc(tel)}">Call</a><a class="btn small" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></section>
+  <div class="hb"><button class="btn small" data-a="edit-c">Edit profile</button>${tel?`<button class="btn small" data-a="call">Call</button><a class="btn small" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></section>
   ${care(c)}${progCard(c)}
   <div class="row" style="margin-top:16px"><button class="btn${hasP?'':' main'} big" data-a="log-c">${hasP?'Other workout':'Log workout'}</button>${ld&&(ld.ex||[]).length?'<button class="btn big" data-a="repeat">Repeat last workout</button>':''}</div>
   <div class="mini"><div><b>${done.length}</b><span>workouts</span></div><div><b>${done.filter(s=>s.date>=addDays(today(),-30)).length}</b><span>last 30 days</span></div><div><b>${ld?Math.max(0,Math.round((parse(today())-parse(ld.date))/864e5)):'–'}</b><span>days ago</span></div><div><b>${ss.filter(s=>isPlan(s)&&s.date>=today()).length}</b><span>planned</span></div></div>
@@ -1771,7 +1773,7 @@ function vTools(m){
     m.dataset.v='tools-'+wu;
     m.innerHTML=`<div class="chead"><div><h1>Tools</h1><p>Quick calculators for the gym floor.</p></div></div>
     <div class="mu" style="margin:14px 0 0"><span>Calculate in</span>${unitBtns('t-unit',wu,'Calculate')}</div>
-    <h2>Rest timer</h2><div class="card"><div class="row">${[30,45,60,90,120,180,240].map(s=>`<button class="btn" data-a="rest" data-s="${s}">${s<60?s+' s':s%60?Math.floor(s/60)+':'+pad(s%60):s/60+' min'}</button>`).join('')}</div><p class="sub" style="margin-bottom:0">Rings and vibrates when rest is over. Also inside every workout.</p></div>
+    <h2>Rest timer</h2><div class="card"><div class="row">${[30,45,60,90,120,180,240].map(s=>`<button class="btn" data-a="rest" data-s="${s}">${s<60?s+' s':s%60?Math.floor(s/60)+':'+pad(s%60):s/60+' min'}</button>`).join('')}</div><p class="sub" style="margin-bottom:0">Rings and vibrates when rest is over. Also inside every workout.</p><button class="btn small" data-a="ring-try" style="margin-top:10px">Hear the ringtone</button></div>
     <h2>Max for one rep</h2><div class="card"><p class="sub" style="margin-top:0">Type a set the client did. It estimates the most they could lift once, and the weights for other rep ranges.</p>
     <div class="two"><label class="f">Weight (${wu})<input id="t_w" inputmode="decimal" placeholder="e.g. ${wu==='lb'?175:80}"></label><label class="f">Reps<input id="t_r" inputmode="numeric" placeholder="e.g. 8"></label></div><div id="t_orm"></div></div>
     <h2>Plate calculator</h2><div class="card"><p class="sub" style="margin-top:0">Which plates to put on each side of the bar.</p>
@@ -1849,7 +1851,8 @@ document.addEventListener('focusin',()=>{if(document.body.classList.contains('kb
 /* only the top window can be used, also with a keyboard or a screen reader */
 function lockBelow(){const o=['main','sheet','pick','ask'],t=openTop();o.forEach(id=>$('#'+id).inert=!!t&&o.indexOf(id)<o.indexOf(t));document.querySelectorAll('header.top,nav.tabs').forEach(e=>e.inert=!!t)}
 function openLayer(id,html){if(touch())html=html.replace(/(<input(?![^>]*id="(?:w_kg|t_name)")[^>]*?) autofocus/g,'$1');const l=$('#'+id),was=!l.hidden&&id!=='ask';if(l.hidden)lastFocus=document.activeElement;l.firstElementChild.innerHTML=html;if(id==='ask')l.firstElementChild.setAttribute('aria-label',l.querySelector('h2')?.textContent||'Question');l.hidden=false;lockBelow();armBack();document.body.style.overflow='hidden';if(!was){/* at once, never later: a late focus would move the cursor while someone is typing */const f=l.querySelector('[autofocus]')||l.querySelector(touch()?'button':'button,input,select');f&&f.focus({preventScroll:true})}}
-function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet')dropProg();if(id==='sheet'&&draft){draft=null;crew=[];dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
+function closeLayer(id){const l=$('#'+id);l.hidden=true;lockBelow();if(id==='sheet')dropProg();if(id==='sheet'&&draft){const gone=[draft,...crew.map(x=>x.d)].map(d=>d.clientId).filter(c=>!held.some(h=>h.d.clientId===c));draft=null;crew=[];gone.forEach(restWho); /* the rest ends with the workout, unless it is on pause */
+  dropDraft();wake&&wake.release().catch(()=>{})}if(['sheet','pick','ask'].every(x=>$('#'+x).hidden))document.body.style.overflow='';lastFocus&&lastFocus.focus&&lastFocus.focus({preventScroll:true})}
 let askResolve=null;
 function ask(msg,yes){return new Promise(r=>{askResolve=r;openLayer('ask',`<h2>${esc(msg)}</h2><div class="foot"><button class="btn" data-a="ask-no" autofocus>Cancel</button><button class="btn main" data-a="ask-yes">${esc(yes||'Delete')}</button></div>`)})}
 /* for what must never happen by accident: the button has to be held down */
@@ -1875,20 +1878,34 @@ let tt;
 let toastDo=null;
 function toast(t,ms,undo,lbl='Undo'){const e=$('#toast');e.textContent=t;toastDo=undo||null;e.classList.toggle('act',!!undo);if(undo)e.insertAdjacentHTML('beforeend','<button type="button" data-a="toast-undo">'+lbl+'</button>');e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,ms||2200)}
 /* ---------- rest timer ---------- */
-let rest={l:[],iv:null,msg:'',till:0}; /* l: who is resting and until when; who is empty with one client */
+let rest={l:[],o:[],iv:null}; /* l: who is resting {id: client, name, end}; o: whose rest is over and rings now {id, name, till} */
 let actx=null;
 function unlockAudio(){try{if(!actx){const A=window.AudioContext||window.webkitAudioContext;actx=new A()}actx.resume&&actx.resume()}catch(e){}}
-function beep(){try{const a=actx;if(!a)return;for(let k=0;k<20;k++){if(k%5===4)continue;const t=a.currentTime+k*.2,o=a.createOscillator(),g=a.createGain();o.frequency.value=[880,1175,1480,1175][k%5];g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.19);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.2)}}catch(e){}}
+let bellSrc=null; /* the ringtone at once, when the long sound could not play */
+function bell(){try{const a=actx;if(!a)return;bellOff();const w=ringPCM(),f=a.createBuffer(1,w.length,RR);f.getChannelData(0).set(w);bellSrc=a.createBufferSource();bellSrc.buffer=f;bellSrc.connect(a.destination);bellSrc.start()}catch(e){}}
+function bellOff(){try{bellSrc&&bellSrc.stop()}catch(e){}bellSrc=null}
 /* saved with the client, so the next workout starts with it */
 function setRest(x){syncDraft();const c=client(draft.clientId);if(c)put('clients',{...c,rest:x});else setConf('rest',x)}
-function startRest(sec,who=''){unlockAudio();rest.l=rest.l.filter(x=>x.who!==who);rest.l.push({who,end:Date.now()+sec*1000});rest.msg='';clearInterval(rest.iv);rest.iv=setInterval(tickRest,250);ringSet();tickRest()}
+function startRest(sec,id=''){unlockAudio();bellOff();rest.l=rest.l.filter(x=>x.id!==id);rest.o=rest.o.filter(x=>x.id!==id&&x.id!=='try');rest.l.push({id,name:id?crewName((crew.find(x=>x.d.clientId===id)||{}).d||draft||{clientId:id}):'',end:Date.now()+sec*1000});ringSet();restRun()}
+function restRun(){if(!rest.iv)rest.iv=setInterval(tickRest,250);keepRest();tickRest()}
+/* kept on the phone: if the app is closed by mistake, the rest goes on when it is opened again */
+function keepRest(){try{rest.l.length?localStorage.setItem(LS+'-resting',JSON.stringify(rest.l)):localStorage.removeItem(LS+'-resting')}catch(e){}}
+function restBack(){
+  if(rest.l.length||rest.o.length)return;let l=[];try{l=JSON.parse(localStorage.getItem(LS+'-resting'))||[]}catch(e){}
+  const now=Date.now();l=l.filter(x=>x&&x.end>now-12e4&&x.end<now+36e5);if(!l.length){keepRest();return}
+  rest.l=l;unlockAudio();ringSet();restRun();
+  /* a phone may refuse sound before the first touch: then the first touch starts it */
+  document.addEventListener('pointerup',()=>{unlockAudio();if(rest.l.length&&!ringOn())ringSet();if(rest.o.length&&!ringOn()&&!bellSrc)bell()},{once:true});
+}
 /* a set or a whole exercise was just done: the rest starts by itself; after the last set of all there is nothing to rest for */
 function autoRest(e){
-  const who=crew.length?crewName(draft):'';
-  if(!draft.ex.some(x=>x.sets.some(s=>!s.ok)))restWho(who);
-  else if(restPref(draft.clientId)&&e.k!=='k')startRest(restPref(draft.clientId),who);
+  if(!draft.ex.some(x=>x.sets.some(s=>!s.ok)))restWho(draft.clientId);
+  else if(restPref(draft.clientId)&&e.k!=='k')startRest(restPref(draft.clientId),draft.clientId);
 }
-function restWho(who){rest.l=rest.l.filter(x=>x.who!==who);if(!rest.l.length&&!rest.msg)stopRest();else if(rest.l.length)ringSet()}
+/* stops the rest of one client only */
+function restWho(id){const r=rest.o.some(x=>x.id===id);if(!r&&!rest.l.some(x=>x.id===id))return;rest.l=rest.l.filter(x=>x.id!==id);rest.o=rest.o.filter(x=>x.id!==id);if(r)bellOff();if(!rest.l.length&&!rest.o.length)stopRest();else{if(rest.l.length||!rest.o.length)ringSet();keepRest();tickRest()}}
+/* Stop: the ringtone is quiet at once; the others go on resting */
+function ringQuiet(){rest.o=[];bellOff();try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}if(!rest.l.length){stopRest();return}ringSet();tickRest()}
 /* each client can have their own rest time; without one, the last general choice, else 90 seconds */
 const restPref=cid=>{const c=cid&&client(cid),v=c&&c.rest!=null?c.rest:conf().rest??oldSet('rest');return v==null?90:+v};
 const restLbl=x=>!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' min';
@@ -1897,15 +1914,35 @@ const restLbl=x=>!x?'Off':x<60?x+'s':x%60?Math.floor(x/60)+':'+pad(x%60):x/60+' 
    So the whole rest is one sound: silence, then the ringtone at the right second. */
 const ringBg=()=>oldSet('ring')!=='0';
 let ring=null,ringUrl='';
-function ringWav(ends){ /* ends: seconds from now */
-  const R=8000,T=4.2,n=Math.ceil((Math.max(...ends)+T)*R),b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
-  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
-  b.fill(128,44);
-  const tune=[880,1175,1480,1175];
-  for(const e of ends)for(let k=0;k<20;k++){if(k%5===4)continue;const f=tune[k%5],st=Math.round((e+k*.2)*R),len=Math.round(.19*R);
-    for(let i=0;i<len;i++){const t=i/R,q=Math.min(1,i/60)*Math.exp(-t*7);b[44+st+i]=128+Math.round(118*q*(Math.sin(6.2832*f*t)*.75+Math.sin(12.5664*f*t)*.25))}}
-  return new Blob([b],{type:'audio/wav'});
+const RR=22050,RL=12; /* sound quality, and how many seconds it rings */
+let pcm=null;
+/* the melody: soft bells going up, five times, a little louder each time */
+function ringPCM(){
+  if(pcm)return pcm;
+  const st=.15,one=16*st,N=n=>440*2**((n-69)/12),o=new Float32Array(Math.ceil(RL*RR)),
+    /* [step, note, loud, length] */
+    M=[[0,79,1,.5],[1,83,.8,.5],[2,86,.9,.5],[3,91,1,.9],[6,86,.7,.5],[7,88,.8,.5],[8,91,1,.8],[10,88,.8,.5],[11,84,.75,.5],[12,86,1,1.1],[0,67,.5,1],[8,72,.5,.9],[12,74,.5,1]];
+  /* one round only, then copied five times; sine and fading by multiplication: a slow phone must not freeze on the first tick */
+  const L=new Float32Array(Math.ceil(4*RR)),add=(i0,len,f,g,k)=>{const c=2*Math.cos(f/RR),q=Math.exp(-k/RR);let a=0,b=-Math.sin(f/RR);for(let i=0;i<len;i++){L[i0+i]+=g*a*(i<90?i/90:1)*(len-i<400?(len-i)/400:1);const x=c*a-b;b=a;a=x;g*=q}};
+  for(const[t,n,v,d]of M)for(const[e,q]of[[0,1],[.225,.22]]){ /* the note, then a soft echo */
+    const f=N(n)*6.28318,i0=Math.round((t*st+e)*RR),len=Math.min(Math.round(d*1.6*RR),L.length-i0);
+    add(i0,len,f,v*q,4.5/d);add(i0,Math.min(len,RR*.7|0),2*f,.38*v*q,8/d);add(i0,Math.min(len,RR*.35|0),4.02*f,.16*v*q,18/d)}
+  [.55,.75,.9,1,1].forEach((g,k)=>{const i0=Math.round(k*one*RR);for(let i=0;i<L.length&&i0+i<o.length;i++)o[i0+i]+=g*L[i]});
+  let m=0;for(const x of o)m=Math.max(m,Math.abs(x));
+  for(let i=0;i<o.length;i++){const x=o[i]/m*1.8,y=o.length-i;o[i]=x*(27+x*x)/(27+9*x*x)*.97*(y<2000?y/2000:1)}
+  return pcm=o;
 }
+function ringWav(ends){ /* ends: seconds from now */
+  const l=ends.map(e=>Math.max(0,e)).sort((a,b)=>a-b),P=ringPCM(),n=Math.ceil((l.at(-1)+RL)*RR),h=new DataView(new ArrayBuffer(44)),w=(o,t)=>{for(let i=0;i<t.length;i++)h.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');h.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,RR,true);h.setUint32(28,RR*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,n*2,true);
+  const b=new Int16Array(n);
+  l.forEach((e,k)=>{const i0=Math.round(e*RR),z=Math.min(P.length,n-i0,k+1<l.length?Math.round(l[k+1]*RR)-i0:1/0);for(let i=0;i<z;i++)b[i0+i]=P[i]*32767});
+  return new Blob([h,b],{type:'audio/wav'});
+}
+const ringReady=()=>{if(!pcm)setTimeout(ringPCM,600)}; /* made while a workout is open, before the first rest */
+const ringOn=()=>!!(ring&&ring.ok&&!ring.paused);
+/* the buttons of the lock screen: pause or stop while it rings makes it quiet */
+try{if('mediaSession'in navigator)for(const a of['pause','stop'])navigator.mediaSession.setActionHandler(a,()=>{if(rest.o.length||rest.l.some(x=>x.end<=Date.now())){const n=Date.now();rest.l=rest.l.filter(x=>x.end>n);keepRest();ringQuiet()}else if(ring)ring.pause()});if('mediaSession'in navigator)navigator.mediaSession.setActionHandler('play',()=>ringSet())}catch(e){}
 function ringSet(){
   const now=Date.now(),l=rest.l.filter(x=>x.end>now);if(!l.length||!ringBg()){ringStop();return}
   try{
@@ -1913,19 +1950,31 @@ function ringSet(){
     if(!ring){ring=new Audio();ring.preload='auto'}
     if(ringUrl)URL.revokeObjectURL(ringUrl);ringUrl=URL.createObjectURL(ringWav(l.map(x=>(x.end-Date.now())/1000)));
     ring.src=ringUrl;ring.ok=false;const p=ring.play();p&&p.then(()=>{ring.ok=true}).catch(()=>{});
-    if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Rest'+(l[0].who?' – '+l.map(x=>x.who).join(', '):''),artist:COACH_NAME,artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'}]});
+    if('mediaSession'in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Rest'+(l.some(x=>x.name)?' – '+l.map(x=>x.name).filter(Boolean).join(', '):''),artist:COACH_NAME,artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'}]});
   }catch(e){}
 }
 function ringStop(){try{if(ring){ring.pause();ring.removeAttribute('src');ring.load();ring.ok=false}if(ringUrl){URL.revokeObjectURL(ringUrl);ringUrl=''}if(navigator.audioSession)navigator.audioSession.type='auto';if('mediaSession'in navigator)navigator.mediaSession.metadata=null}catch(e){}}
-function stopRest(){clearInterval(rest.iv);rest.iv=null;rest.l=[];rest.msg='';ringStop();$('#timer').hidden=true;$('#timer').classList.remove('over')}
+function stopRest(){clearInterval(rest.iv);rest.iv=null;rest.l=[];rest.o=[];keepRest();bellOff();ringStop();const t=$('#timer');t.hidden=true;t.innerHTML='';t.dataset.k=''}
 function tickRest(){
-  const now=Date.now(),el=$('#timer'),over=rest.l.filter(x=>x.end<=now);el.hidden=false;
-  if(over.length){rest.l=rest.l.filter(x=>x.end>now);rest.msg=over.some(x=>x.who)?over.map(x=>x.who).join(', ')+': go!':'Rest over – go!';rest.till=now+4500;if(!(ring&&ring.ok&&!ring.paused)&&over.some(x=>now-x.end<6000))beep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
-  if(rest.msg&&now>rest.till)rest.msg='';
-  if(!rest.msg&&!rest.l.length){stopRest();return}
-  el.classList.toggle('over',!!rest.msg);
-  const t=x=>{const n=Math.ceil((x.end-now)/1000);return(x.who||'Rest')+' '+Math.floor(n/60)+':'+pad(n%60)};
-  el.querySelector('b').textContent=rest.msg||rest.l.slice().sort((a,b)=>a.end-b.end).map(t).join(' · ');
+  const now=Date.now(),el=$('#timer'),over=rest.l.filter(x=>x.end<=now);
+  if(over.length){
+    rest.l=rest.l.filter(x=>x.end>now);keepRest();
+    const rung=ring&&ring.ok&&ring.ended,late=over.every(x=>now-x.end>6e4);
+    for(const x of over)rest.o.push({id:x.id,name:x.name,till:now+(rung||late?5000:RL*1000)});
+    if(!ringOn()&&!rung&&!late)bell();
+    if(!late)try{navigator.vibrate&&navigator.vibrate([400,200,400,900,400,200,400,900,400,200,400])}catch(e){}
+  }
+  rest.o=rest.o.filter(x=>x.till>now);
+  if(!rest.o.length&&!rest.l.length){stopRest();return}
+  /* one line per client, each with its own buttons */
+  const many=crew.length>1||new Set([...rest.l,...rest.o].map(x=>x.id)).size>1||!draft,l=rest.l.slice().sort((a,b)=>a.end-b.end),
+    txt=x=>{const n=Math.ceil((x.end-now)/1000);return(many&&x.name||'Rest')+' '+Math.floor(n/60)+':'+pad(n%60)},
+    k=rest.o.map(x=>'o'+x.id).join()+'|'+l.map(x=>x.id).join()+many;
+  if(el.dataset.k!==k){el.dataset.k=k; /* the buttons are only made again when the lines change, so a tap is never lost */
+    el.innerHTML=(rest.o.length?`<div class="rr over"><b>${rest.o[0].id==='try'?'Ringtone':many&&rest.o.some(x=>x.name)?esc(rest.o.map(x=>x.name).filter(Boolean).join(', '))+': go!':'Rest over – go!'}</b><button class="stp" data-a="ring-stop">Stop</button></div>`:'')+
+      l.map(x=>`<div class="rr"><b></b><button data-a="rest-add" data-w="${esc(x.id)}" aria-label="Add 30 seconds${x.name?' for '+esc(x.name):''}">+30s</button><button data-a="rest-stop" data-w="${esc(x.id)}" aria-label="Stop the rest${x.name?' of '+esc(x.name):''}">×</button></div>`).join('')}
+  el.querySelectorAll('.rr:not(.over) b').forEach((b,i)=>b.textContent=txt(l[i]));
+  el.classList.toggle('two',rest.l.length+(rest.o.length?1:0)>1);el.classList.toggle('over',!!rest.o.length);el.hidden=false;
 }
 
 /* ---------- client form ---------- */
@@ -2146,8 +2195,9 @@ function goOn(d){d.live=true;const a=d.ex.flatMap(e=>e.sets||[]);if(!a.some(s=>s
 function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;if(draft.id&&draft.status==='done'&&draft.date===today())goOn(draft);draftOrig=restored?'':JSON.stringify(draft);draftBack=restored?JSON.stringify(draft):'';sessionSheet();stayAwake()}
 /* keep the screen on while a workout is being logged */
 let wake=null,newPage=false; /* newPage: an update was downloaded; it is used the next time the app starts fresh */
-async function stayAwake(){try{if(draft&&draft.live&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null);if(!draft)wake.release()}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{stayAwake();if(document.visibilityState==='hidden'){fastSave();away=Date.now();if(draft){syncDraft();draftOnline(1)}}else{
+async function stayAwake(){if(draft&&draft.live)ringReady();try{if(draft&&draft.live&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null);if(!draft)wake.release()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{stayAwake();if(document.visibilityState==='visible'&&rest.l.some(x=>x.end>Date.now())&&!ringOn())ringSet(); /* a phone call may have stopped the sound */
+  if(document.visibilityState==='hidden'){fastSave();away=Date.now();if(draft){syncDraft();draftOnline(1)}}else{
   /* back after a while with nothing open: start fresh, with the newest version */
   const gone=away?Date.now()-away:0;away=0;if(mode==='fb'&&fbUser&&!openTop()&&!rest.iv&&!choosing&&!bulkN&&(newPage&&gone>6e4||gone>144e5)){location.reload();return}
   newDay()}});
@@ -2202,7 +2252,7 @@ function sessionSheet(){
   ${exHtml}${!d.ex.length&&lastW?`<button type="button" class="btn${prog?'':' main'} big wide same" data-a="copy-last">Same as last time<small>${esc(lastW.ex.slice(0,3).map(e=>e.n).join(', '))}${lastW.ex.length>3?' +'+(lastW.ex.length-3):''} · ${esc(nice(lastW.date))}</small></button>`:''}
   ${us.length?`<p class="note1" style="margin:10px 0 6px">${d.ex.length?'Tap to add more':'Or tap what you did'}</p><div class="usual">${us.map(n=>`<button type="button" data-a="add-u" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
   <div class="row"><button type="button" class="btn" data-a="pick" style="flex:1 1 100%">${us.length?'Other exercise…':'+ Add exercise'}</button><button type="button" class="btn" data-a="tpl-pick" style="flex:1">Use a template</button>${d.ex.length?'<button type="button" class="btn" data-a="tpl-save" style="flex:1">Save as template</button>':''}</div>`}
-  ${d.status==='done'&&d.ex.length?(()=>{const rp=restPref(d.clientId);return`<div class="timerbar"><span>Rest after each set${c?' for '+esc(first(c.name)):''}</span><div class="rstep"><button type="button" class="btn" data-a="rest-by" data-n="-15" aria-label="15 seconds less rest">−15s</button><b aria-live="polite">${restLbl(rp)}</b><button type="button" class="btn" data-a="rest-by" data-n="15" aria-label="15 seconds more rest">+15s</button></div>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${rp===x}">${restLbl(x)}</button>`).join('')}<label class="chk"><input type="checkbox" id="ring_bg"${ringBg()?' checked':''}> Ring even when the phone is locked</label></div>`})():''}
+  ${d.status==='done'&&d.ex.length?(()=>{const rp=restPref(d.clientId);return`<div class="timerbar"><span>Rest after each set${c?' for '+esc(first(c.name)):''}</span><div class="rstep"><button type="button" class="btn" data-a="rest-by" data-n="-15" aria-label="15 seconds less rest">−15s</button><b aria-live="polite">${restLbl(rp)}</b><button type="button" class="btn" data-a="rest-by" data-n="15" aria-label="15 seconds more rest">+15s</button></div>${[0,45,60,90,120,180].map(x=>`<button type="button" class="btn small" data-a="rest" data-s="${x}" aria-pressed="${rp===x}">${restLbl(x)}</button>`).join('')}<label class="chk"><input type="checkbox" id="ring_bg"${ringBg()?' checked':''}> Ring even when the phone is locked</label><button type="button" class="btn small" data-a="ring-try">Hear the ringtone</button></div>`})():''}
   ${log||d.notes?`<label class="f" style="margin-top:14px">${log&&!d.ex.length?'Or just write it':'Notes'}<textarea id="s_notes" placeholder="${log&&!d.ex.length?'Legs, 20 min treadmill, felt strong…':'How it went, pain, energy…'}">${esc(d.notes||'')}</textarea></label>`:''}
   ${!isNew&&d.status==='done'&&!d.live?'<button type="button" class="btn wide" data-a="go-on">Continue this workout<small>new sets, checks and rest timer</small></button>':''}
   ${!isNew&&d.status==='done'?'<button type="button" class="link" data-a="st" data-s="planned">Marked done by mistake? Put it back as planned</button>':''}
@@ -2281,6 +2331,14 @@ function remindSheet(){
 }
 /* ---------- messages to the client ---------- */
 const sendBtn=(c,t,label)=>waNum(c.phone)?`<a class="btn wide" href="https://wa.me/${esc(waNum(c.phone))}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${esc(label)}</a>`:`<button type="button" class="btn wide" data-a="send-t" data-t="${esc(t)}">${esc(label)}</button>`;
+/* plain links, so it works on every phone and computer. WhatsApp has no link that starts a call: it opens the chat, where the call button is */
+function callSheet(){
+  const c=client(S.client),tel=String(c.phone||'').replace(/[^\d+]/g,'');if(!tel)return;
+  openLayer('ask',`<div class="ph"><h2>Call ${esc(first(c.name))}</h2><button class="x" data-a="ask-close" aria-label="Close">×</button></div>
+  <div class="calls"><a class="btn main big wide" data-a="ask-close" href="tel:${esc(tel)}">Phone<small>${esc(c.phone)}</small></a>
+  <a class="btn big wide wa" data-a="ask-close" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp<small>opens the chat: tap the phone icon at the top</small></a>
+  <button type="button" class="btn wide" data-a="call-copy" data-t="${esc(tel)}">Copy the number</button></div>`);
+}
 function workoutText(s){
   const L=[`${first(cname(s.clientId))}, your workout${s.pn?' ('+s.pn+')':''} – ${nice(s.date)}`,''];
   (s.ex||[]).forEach((e,i,l)=>L.push((ssName(l,i)?'• '+ssName(l,i)+' ':'• ')+e.n+(setsText(e)?': '+setsText(e):'')));
@@ -2376,7 +2434,7 @@ async function saveSession(){
 }
 /* end of a live workout: what was done, records, and one tap to send it */
 function doneSheet(s,prs){
-  const v=volume(s.ex),c=client(s.clientId),cp=s.ex.map(e=>{const l=lastFor(s.clientId,e.n,s.id);return[e.n,l&&vsLast(e,l.e)]}).filter(x=>x[1]);if(!draft)stopRest();
+  const v=volume(s.ex),c=client(s.clientId),cp=s.ex.map(e=>{const l=lastFor(s.clientId,e.n,s.id);return[e.n,l&&vsLast(e,l.e)]}).filter(x=>x[1]);restWho(s.clientId);
   openLayer('ask',`<h2 style="font-size:40px">Workout done</h2><p class="sub">${esc(cname(s.clientId))}${s.pn?' · '+esc(s.pn):''}</p>
   <div class="sum"><div><b>${s.ex.length}</b><span>exercise${s.ex.length===1?'':'s'}</span></div><div><b>${v.sets}</b><span>set${v.sets===1?'':'s'}</span></div><div><b>${Math.round(v.v).toLocaleString()}</b><span>kg lifted</span></div></div>
   ${prs.length?`<h2 style="font-size:20px;margin:0 0 8px">New record${prs.length>1?'s':''}</h2><ul class="recs">${prs.map(p=>{const m=p.match(/^(.*) (\S+ (?:kg|lb))$/);return`<li><span>${esc(m?m[1]:p)}</span><b>${esc(m?m[2]:'')}</b></li>`}).join('')}</ul>`:''}
@@ -2522,7 +2580,7 @@ document.addEventListener('click',async ev=>{
     case'tpl-start':{const t=findTpl(id,b.dataset.name);if(t){closeLayer('ask');newSession({status:'done'});useTpl(t);rerenderSession()}break}
     case'tpl-save':saveTpl();break;
     case'tpl-del':if(await ask('Delete this template? Past workouts are not changed.')){await del('templates',id);toast('Template deleted')}break;
-    case'rest':{const x=+b.dataset.s;if(draft){setRest(x);rerenderSession()}x?startRest(x,draft&&crew.length?crewName(draft):''):stopRest();break}
+    case'rest':{const x=+b.dataset.s;if(draft){setRest(x);rerenderSession()}x?startRest(x,draft?draft.clientId:''):draft?restWho(draft.clientId):stopRest();break}
     case'tick':{const e=draft.ex[+b.dataset.ei],st=e.sets[+b.dataset.si];
       if(!st.ok&&num(st.w)>0&&!String(st.r??'').trim()&&/^\d+$/.test(e.rp||''))st.r=e.rp;
       if(!st.ok&&!filled(st)){toast('Type the numbers first');$(`#sheet input[data-ei="${b.dataset.ei}"][data-si="${b.dataset.si}"]`).focus();break}
@@ -2545,15 +2603,19 @@ document.addEventListener('click',async ev=>{
     case'more':S[b.dataset.k]=!S[b.dataset.k];render();break;
     case'pic-share':sharePic();break;
     case'pic-text':sendText(progressText(client(S.client)));break;
-    case'rest-add':{const x=rest.l.slice().sort((a,b)=>a.end-b.end)[0];if(x){x.end+=30000;ringSet()}else startRest(30,draft&&crew.length?crewName(draft):'');tickRest();break}
-    case'rest-by':{syncDraft();const x=Math.max(0,Math.min(600,restPref(draft.clientId)+ +b.dataset.n));setRest(x);const w=crew.length?crewName(draft):'',r=rest.l.find(y=>y.who===w);if(r){r.end+=+b.dataset.n*1000;ringSet();tickRest()}rerenderSession();break}
+    case'rest-add':{const x=rest.l.find(x=>x.id===(b.dataset.w||''));if(x){x.end+=30000;ringSet();keepRest();tickRest()}break}
+    case'rest-by':{syncDraft();const x=Math.max(0,Math.min(600,restPref(draft.clientId)+ +b.dataset.n));setRest(x);const r=rest.l.find(y=>y.id===draft.clientId);if(r){r.end+=+b.dataset.n*1000;ringSet();keepRest();tickRest()}rerenderSession();break}
     case'go-on':syncDraft();goOn(draft);rerenderSession();stayAwake();break;
     case'back-work':closeLayer('ask');backToWork();break;
     case'toast-undo':{const f=toastDo;toastDo=null;$('#toast').hidden=true;f&&f();break}
     case'mv':moveSheet(id);break;
+    case'call':callSheet();break;
+    case'call-copy':try{await navigator.clipboard.writeText(b.dataset.t);closeLayer('ask');toast('Number copied')}catch(e){toast(b.dataset.t,8000)}break;
     case'mv-q':$('#mv_d').value=b.dataset.d;mvClash();break;
     case'mv-go':await moveGo();break;
-    case'rest-stop':stopRest();break;
+    case'rest-stop':restWho(b.dataset.w||'');break;
+    case'ring-stop':ringQuiet();break;
+    case'ring-try':unlockAudio();if(rest.o.some(x=>x.id==='try')){ringQuiet();break}rest.o=[{id:'try',name:'',till:Date.now()+RL*1000}];bell();restRun();break;
     case'auth-mode':authMode=authMode==='up'?'in':'up';vLogin($('#main'));break;
     case'auth-reset':resetPass();break;
     case'pw-show':{const on=$('#p_new').type==='password';for(const i of['p_old','p_new','p_new2'])$('#'+i).type=on?'text':'password';b.textContent=on?'Hide passwords':'Show passwords';b.setAttribute('aria-pressed',on);break}
@@ -2617,7 +2679,7 @@ function afterLoad(){
   if(k&&k.d&&(k.d.nid&&D.sessions.some(s=>s.id===k.d.nid)||k.d.id&&!D.sessions.some(s=>s.id===k.d.id))){if(!HOLD.size)dropDraft();k=null} /* already saved, or deleted, elsewhere */
   if(k&&k.d&&Date.now()-k.t<2*864e5&&$('#sheet').hidden&&(!k.d.clientId||client(k.d.clientId))){openSession(k.d,1);toast('Your unfinished workout is back. Save it when you are done.',4000)}
   if(!openTop())try{const k=JSON.parse(localStorage.getItem(GK)||'null');if(k&&k.p&&Date.now()-k.t<2*864e5&&client(k.p.clientId)){openProg(k.p);pgOrig='';S.view='client';S.client=k.p.clientId;render();toast('Your unfinished program is back. Save it when you are done.',4000);return}}catch(e){}
-  offerDraft();
+  offerDraft();restBack();
 }
 addEventListener('beforeunload',e=>{if(bulkN)e.preventDefault()}); /* closing now would leave a restore half done */
 for(const g of['gesturestart','gesturechange'])document.addEventListener(g,e=>e.preventDefault(),{passive:false}); /* iPhone: no zoom with two fingers */
