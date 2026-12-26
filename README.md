@@ -28,6 +28,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Supersets and drop sets, in workouts, programs and templates
 - Rest time per client (−15s / +15s), with a ringtone at the end that also plays when the phone is locked or another app is open
 - Pause: open workouts wait in a bar and go on later, without saving or losing them. A saved workout can also be continued
+- Prepare in advance: a program for one day, a week, a month or longer, with its sessions put in the calendar in one go
 - Planning asks only for client, date and time; logging offers "Same as last time" and the client's usual exercises in one tap, or "Done, no details"
 - Numbers brought over from an earlier workout must be confirmed exercise by exercise before the workout can be saved
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one

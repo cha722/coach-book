@@ -227,6 +227,7 @@ label.f textarea{min-height:90px;resize:vertical}
 .rstep{display:flex;align-items:center;gap:10px;width:100%}.rstep .btn{flex:1}.rstep b{min-width:84px;text-align:center;font:800 28px/1 var(--disp)}.timerbar .chk{width:100%}
 #held{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;z-index:9;display:flex;align-items:center;gap:12px;text-align:start;min-height:56px;padding:8px 8px 8px 16px;border:2px solid var(--brand);border-radius:18px;background:var(--deep);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}#held[hidden],body.auth #held,body.kb #held{display:none}#held span{flex:1;min-width:0}#held b{display:block;font:800 20px/1.1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#held i{font-style:normal;font-size:13px;opacity:.8}#held em{font-style:normal;font-weight:700;background:var(--brand);border-radius:12px;padding:10px 14px}
 body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer{bottom:calc(160px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer:not([hidden])~#toast{bottom:calc(226px + env(safe-area-inset-bottom))}body.hasheld #toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+.gcal{margin-top:12px}
 .ckl{max-height:46vh;overflow:auto;margin-bottom:10px}.ckl .add{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800}.ckl [aria-pressed=true]{border-color:var(--brand)}.ckl [aria-pressed=true] .add{background:var(--brand);border-color:var(--brand);color:#fff}.ckl [aria-pressed=true] .add::after{content:"✓"}
 .mu{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px;color:var(--mute)}
 .useplan{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--brand);border-radius:14px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
@@ -1966,13 +1967,17 @@ async function saveWeight(f){
 const GK=LS+'-prog';
 const WD=[0,1,2,3,4,5,6].map(i=>parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}));
 const progs=cid=>mine('programs',cid).filter(p=>(p.days||[]).length);
-const progAt=(cid,date)=>progs(cid).findLast(p=>p.date<=date)||null;
+/* len: 'd' one day, '1'…'12' weeks, '' until changed. end: its last day. When a short one is over, the one before goes on */
+const mainProg=cid=>{const p=progAt(cid,today());return p&&p.len!=='d'?p:progs(cid).filter(p=>p.len!=='d').at(-1)};
+const LENS=[['','Until I change it'],['d','Only one day'],['1','1 week'],['2','2 weeks'],['3','3 weeks'],['4','1 month (4 weeks)'],['6','6 weeks'],['8','2 months (8 weeks)'],['12','3 months (12 weeks)']];
+const endOf=g=>!g.len||!g.date?'':g.len==='d'?g.date:addDays(g.date,7*g.len-1);
+const progAt=(cid,date)=>progs(cid).filter(p=>p.date<=date&&(!p.end||p.end>=date)).sort((a,b)=>b.date.localeCompare(a.date)||(a.end||'9').localeCompare(b.end||'9'))[0]||null;
 /* which day of the program is it? 1. the one set for this weekday  2. the one after the last one done  3. the next weekday */
 function dayFor(cid,date,exceptId){
   const p=cid&&progAt(cid,date);if(!p)return null;
   const D1=p.days,at=id=>D1.findIndex(x=>x.id===id),l=mine('sessions',cid).filter(s=>s.status==='done'&&s.pd&&s.id!==exceptId&&s.date<=date&&at(s.pd)>=0);
   const now=l.findLast(s=>s.date===date),last=l.at(-1),w=dow(date),next=last&&D1[(at(last.pd)+1)%D1.length];
-  let day=!now&&D1.find(x=>(x.wd||[]).includes(w)),why='wd';
+  let day=p.len==='d'?D1[0]:!now&&D1.find(x=>(x.wd||[]).includes(w)),why='wd';
   if(!day){why='next';day=next;if(!day)for(let i=1;i<8&&!day;i++)day=D1.find(x=>(x.wd||[]).includes((w+i)%7))}
   return{p,day:day||D1[0],why,done:now?D1[at(now.pd)]:null};
 }
@@ -2019,18 +2024,19 @@ function vsLast(e,prev){
 const vsHtml=(e,ei,prev)=>{const v=prev&&vsLast(e,prev.e),hide=!v||e.chk&&v.c==='eq';return `<span class="vsl ${v?v.c:''}" data-vs="${ei}"${hide?' hidden':''}>${v?esc(v.t):''}</span>`};
 function progCard(c){
   const t=today(),all=progs(c.id),x=dayFor(c.id,t),soon=all.filter(p=>p.date>t);
-  const names=p=>p.days.map(d=>d.name).join(', '),row=p=>`<button class="exi" data-a="prog-edit" data-id="${esc(p.id)}"><span><b>From ${esc(niceY(p.date))}</b><span>${esc(names(p))}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
-  if(!all.length)return `<button class="nudge pg0" data-a="prog-new"><b>+ Make a program</b><span>Prepare the workouts once (Push, Pull, Legs…). Then the workout of the day is ready here, with the last numbers.</span></button>`;
+  const names=p=>p.days.map(d=>d.name).join(', '),row=p=>`<button class="exi" data-a="prog-edit" data-id="${esc(p.id)}"><span><b>${p.len==='d'?'Only '+esc(nice(p.date)):'From '+esc(niceY(p.date))+(p.end?' to '+esc(nice(p.end)):'')}</b><span>${esc(names(p))}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  if(!all.length)return `<button class="nudge pg0" data-a="prog-new"><b>+ Make a program</b><span>Prepare the workouts once (Push, Pull, Legs…). For a day, a week, a month or longer. Then the workout of the day is ready here, with the last numbers.</span></button>`;
   const next=soon.length?`<div class="pgn"><p class="note1">Prepared for later</p>${soon.map(row).join('')}</div>`:'';
-  if(!x)return `<h2>Program</h2><div class="card pg">${next}<div class="row"><button class="btn small" data-a="prog-new">+ New program</button></div></div>`;
+  const past=all.filter(p=>p.date<=t).reverse();
+  if(!x)return `<h2>Program</h2><div class="card pg">${next}${past.length?`<details class="fold" data-k="oldp"><summary>Older programs (${past.length})</summary>${past.map(row).join('')}</details>`:''}<div class="row"><button class="btn small" data-a="prog-new">+ New program</button><button class="btn small" data-a="prog-day">+ One day</button></div></div>`;
   const day=x.p.days.find(d=>d.id===S.pday)||x.day,sug=day===x.day,wk=Math.floor(Math.round((parse(t)-parse(x.p.date))/864e5)/7),old=all.filter(p=>p.date<=t&&p!==x.p).reverse();
   const lbl=!sug?'From the program':x.done?`${esc(x.done.name)} is done today ✓ Next one:`:x.why==='wd'?'Today':(x.p.days.some(d=>(d.wd||[]).length)?'Not a program day. Next in order:':'Next in order');
   return `<section class="card pg"><p class="pgl">${lbl}</p><h2>${esc(day.name)}</h2>
   ${x.p.days.length>1?`<div class="chips">${x.p.days.map(d=>`<button data-a="pday" data-id="${esc(d.id)}" aria-pressed="${d===day}">${esc(d.name)}${(d.wd||[]).length?` <small>${d.wd.map(i=>esc(WD[i])).join(', ')}</small>`:''}</button>`).join('')}</div>`:''}
   <div class="pgx">${day.ex.map(e=>{const l=lastFor(c.id,e.n);return `<div style="--gc:${GC[e.g]||'#7a8699'}"><span><b>${esc(e.n)}</b><em>${esc(target(e))}</em></span><span>${l?`Last time (${esc(nice(l.date))}): ${esc(setsText(l.e)||'no numbers')}`:'First time'}</span></div>`}).join('')}</div>
   <button class="btn ${x.done?'':'main '}big wide" data-a="prog-start" data-id="${esc(day.id)}">Start ${esc(day.name)}</button>
-  ${wk>=6&&!soon.length?`<button class="nudge" data-a="prog-new"><b>${wk} weeks on this program</b><span>Time to prepare the next one? It can start from this one.</span></button>`:''}
-  <div class="row"><button class="btn small" data-a="prog-edit" data-id="${esc(x.p.id)}">Edit program</button><button class="btn small" data-a="prog-new">New program</button></div>
+  ${x.p.end&&x.p.len!=='d'&&!soon.length&&x.p.end<=addDays(today(),7)?`<button class="nudge" data-a="prog-new"><b>This program ends ${x.p.end===today()?'today':'on '+esc(nice(x.p.end))}</b><span>Prepare the next one? It can start from this one.</span></button>`:''}${wk>=6&&!x.p.end&&!soon.length?`<button class="nudge" data-a="prog-new"><b>${wk} weeks on this program</b><span>Time to prepare the next one? It can start from this one.</span></button>`:''}
+  <div class="row"><button class="btn small" data-a="prog-edit" data-id="${esc(x.p.id)}">Edit program</button><button class="btn small" data-a="prog-new">New program</button><button class="btn small" data-a="prog-day">+ One day</button></div>
   <p class="note1" style="margin:10px 0 0">This program: since ${esc(niceY(x.p.date))}${wk?` · ${wk} week${wk>1?'s':''}`:''}</p>${next}
   ${old.length?`<details class="fold" data-k="oldp"><summary>Older programs (${old.length})</summary>${old.map(row).join('')}</details>`:''}</section>`;
 }
@@ -2040,7 +2046,7 @@ const START=[['Push / Pull / Legs',[['Push','Push day',[0]],['Pull','Pull day',[
 const gEx=e=>({n:e.n,g:e.g,k:e.k,...(e.k==='k'?{}:{ns:String((e.sets||[]).filter(s=>filled(s)&&!s.d).length||3),...(e.ss?{ss:1}:{})}),rp:(e.sets||[]).map(s=>e.k==='k'?s.min:e.k==='t'?s.s:s.r).find(v=>num(v)>0)||(e.k==='k'?'15':e.k==='t'?'30':'10')});
 const gDays=l=>JSON.parse(JSON.stringify(l)).map(d=>({...d,id:uid()}));
 async function newProg(){
-  const l=progs(S.client),last=l.at(-1);let days=[];
+  const l=progs(S.client),last=l.filter(p=>p.len!=='d').at(-1);let days=[];
   if(last){const a=await choose('New program',[['copy','Start from the current one and change it'],['new','Start from zero']]);if(!a)return;if(a==='copy')days=gDays(last.days)}
   openProg({id:null,nid:uid(),clientId:S.client,date:today(),days});
 }
@@ -2048,17 +2054,25 @@ function openProg(p){PG=JSON.parse(JSON.stringify(p));pgOrig=JSON.stringify(PG);
 const pgChanged=()=>!!PG&&JSON.stringify(PG)!==pgOrig;
 function keepProg(){try{pgChanged()?localStorage.setItem(GK,JSON.stringify({t:Date.now(),p:PG})):localStorage.removeItem(GK)}catch(e){}}
 function dropProg(){PG=null;try{localStorage.removeItem(GK)}catch(e){}}
-const later=g=>g.date>today()?'Prepared in advance. It starts by itself on '+esc(nice(g.date))+'.':'Preparing the next one early? Choose a later day, and it starts by itself.';
+/* the days that would go in the calendar: those of the program where the client has nothing yet */
+function calDays(g){
+  const o=[],a=g.date<today()?today():g.date,e=endOf(g)||addDays(a,27);if(!g.date)return o;
+  for(let d=a;d<=e;d=addDays(d,1))if((g.len==='d'||g.days.some(x=>(x.wd||[]).includes(dow(d))))&&!D.sessions.some(s=>s.clientId===g.clientId&&s.date===d&&s.status!=='missed'))o.push(d);
+  return o;
+}
+const calHtml=g=>{const n=calDays(g).length;return`<label class="chk"><input type="checkbox" id="g_cal"${g.cal?' checked':''}> Put the sessions in the calendar too</label>${g.cal?`<label class="f">Time<input id="g_time" type="time" value="${esc(g.time||'')}"></label><p class="note1" id="g_caln">${n?n+' session'+(n>1?'s':'')+', '+esc(nice(calDays(g)[0]))+(n>1?' to '+esc(nice(calDays(g).at(-1))):'')+'. Days that already have a session are left alone.':g.len==='d'||g.days.some(d=>(d.wd||[]).length)?'These days already have a session.':'Choose the days of the week first.'}</p>`:''}`};
+const later=g=>g.len==='d'?'A workout prepared for '+(g.date===today()?'today':esc(nice(g.date)))+' only. The usual program goes on after it.':(endOf(g)?'Until '+esc(nice(endOf(g)))+'. ':'')+laterT(g);
+const laterT=g=>g.date>today()?'Prepared in advance. It starts by itself on '+esc(nice(g.date))+'.':'Preparing the next one early? Choose a later day, and it starts by itself.';
 function progSheet(){
-  const g=PG,c=client(g.clientId),others=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).length).sort((a,b)=>a.name.localeCompare(b.name));
+  const g=PG,c=client(g.clientId),others=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).some(p=>p.len!=='d')).sort((a,b)=>a.name.localeCompare(b.name));
   const sel=(f,i,j,v,l,lab,u)=>`<label>${`<select data-gf="${f}" data-gi="${i}" data-gx="${j}" aria-label="${esc(lab)}">${(l.includes(String(v))||!v?l:[String(v),...l]).map(o=>`<option${o===String(v)?' selected':''}>${esc(o)}</option>`).join('')}</select>`}<i>${u}</i></label>`;
   const day=(d,i)=>`<div class="card gday"><div class="gh"><label class="f">Name of the workout<input data-gf="name" data-gi="${i}" value="${esc(d.name)}" placeholder="Push, Legs, Upper…" autocomplete="off" maxlength="40"></label><button type="button" class="rm" data-a="g-rmday" data-i="${i}" aria-label="Remove ${esc(d.name||'this day')}">×</button></div>
-  <p class="note1">Which days?</p><div class="wd" role="group" aria-label="Days of the week">${WD.map((w,k)=>`<button type="button" data-a="g-wd" data-i="${i}" data-d="${k}" aria-pressed="${(d.wd||[]).includes(k)}">${esc(w)}</button>`).join('')}</div>
+  ${g.len==='d'?'':`<p class="note1">Which days?</p><div class="wd" role="group" aria-label="Days of the week">${WD.map((w,k)=>`<button type="button" data-a="g-wd" data-i="${i}" data-d="${k}" aria-pressed="${(d.wd||[]).includes(k)}">${esc(w)}</button>`).join('')}</div>`}
   ${d.ex.map((e,j)=>`${ssLink(d.ex,j,`data-a="g-ss" data-i="${i}" data-j="${j}"`)}<div class="gex" style="--gc:${GC[e.g]||'#7a8699'}"><b>${ssName(d.ex,j)?`<i class="ssn">${ssName(d.ex,j)}</i>`:''}${esc(e.n)}</b><span class="mv"><button type="button" class="rm" data-a="g-up" data-i="${i}" data-j="${j}" aria-label="Move ${esc(e.n)} up"${j?'':' disabled'}>↑</button><button type="button" class="rm" data-a="g-rm" data-i="${i}" data-j="${j}" aria-label="Remove ${esc(e.n)}">×</button></span><div>${e.k==='k'?sel('rp',i,j,e.rp,['5','10','15','20','25','30','40','45','60'],e.n+', minutes','min'):sel('ns',i,j,e.ns,['1','2','3','4','5','6','7','8'],e.n+', sets','sets')+(e.k==='t'?sel('rp',i,j,e.rp,['15','20','30','40','45','60','90','120'],e.n+', seconds','sec'):sel('rp',i,j,e.rp,['3','5','6','8','10','12','15','20','25','4-6','6-8','8-10','8-12','10-12','12-15','15-20','Max'],e.n+', reps','reps'))}</div></div>`).join('')}
   <div class="row"><button type="button" class="btn${d.ex.length?'':' main'}" data-a="g-pick" data-i="${i}" style="flex:1">+ Exercises</button><button type="button" class="btn" data-a="g-tpl" data-i="${i}" style="flex:1">Use a template</button></div></div>`;
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">${g.id?'Edit program':'New program'}</h2><button class="x" data-a="close" aria-label="Close">×</button></div><p class="sub" style="margin-top:0">${esc(c?c.name:'')}</p>
-  ${g.days.length?`<label class="f">First day of this program<input id="g_date" type="date" value="${esc(g.date)}"></label><p class="note1" id="g_later">${later(g)}</p>${g.days.map(day).join('')}
-  <button type="button" class="btn wide" data-a="g-add">+ Add another workout</button>`:`<p>Choose a start. You can change everything after.</p><div class="list">${START.map(([n,l],i)=>`<button type="button" class="btn big" data-a="g-start" data-i="${i}">${n}<small>${l.map(d=>d[0]+' '+d[2].map(k=>WD[k]).join(', ')).join(' · ')}</small></button>`).join('')}<button type="button" class="btn big" data-a="g-add">Build it myself</button>${others.length?`<button type="button" class="btn big" data-a="g-copy">Copy from another client</button>`:''}</div>`}
+  ${g.days.length?`<div class="two"><label class="f">${g.len==='d'?'Which day':'First day'}<input id="g_date" type="date" value="${esc(g.date)}"></label><label class="f">For how long<select id="g_len">${LENS.map(([v,l])=>`<option value="${v}"${(g.len||'')===v?' selected':''}>${l}</option>`).join('')}</select></label></div><p class="note1" id="g_later">${later(g)}</p>${g.days.map(day).join('')}
+  ${g.len==='d'?'':'<button type="button" class="btn wide" data-a="g-add">+ Add another workout</button>'}<div class="card gcal">${calHtml(g)}</div>`:`<p>Choose a start. You can change everything after.</p><div class="list">${START.map(([n,l],i)=>`<button type="button" class="btn big" data-a="g-start" data-i="${i}">${n}<small>${l.map(d=>d[0]+' '+d[2].map(k=>WD[k]).join(', ')).join(' · ')}</small></button>`).join('')}<button type="button" class="btn big" data-a="g-add">Build it myself</button>${others.length?`<button type="button" class="btn big" data-a="g-copy">Copy from another client</button>`:''}</div>`}
   <div class="foot">${g.id?'<button type="button" class="btn danger" data-a="g-del">Delete</button>':''}${g.days.length?'<button type="button" class="btn main" data-a="g-save">Save program</button>':'<button type="button" class="btn" data-a="close">Cancel</button>'}</div>`);
 }
 function reProg(){const p=$('#sheet .panel'),y=p.scrollTop;progSheet();p.scrollTop=y;keepProg()}
@@ -2066,12 +2080,15 @@ async function saveProg(){
   const g=PG;if(!g.date){toast('Choose the first day');return}
   if(!g.days.length){toast('Add a workout first');return}
   const no=g.days.findIndex(d=>!d.ex.length);if(no>=0){toast('Add exercises to '+(g.days[no].name.trim()||'workout '+(no+1))+', or remove it with ×',3500);$('#sheet').querySelectorAll('.gday')[no].scrollIntoView({block:'center'});return}
-  const twin=mine('programs',g.clientId).find(p=>p.id!==g.id&&p.date===g.date);
+  const twin=mine('programs',g.clientId).find(p=>p.id!==g.id&&p.date===g.date&&!!p.end===!!endOf(g)&&(p.len==='d')===(g.len==='d'));
   if(twin&&(!(await ask('Another program starts the same day. Replace it?','Replace'))||PG!==g))return;
-  const old=g.id&&D.programs.find(p=>p.id===g.id)||{},r={...old,id:g.id||(twin?twin.id:g.nid),clientId:g.clientId,date:g.date,days:g.days.map((d,i)=>({...d,name:d.name.trim()||'Workout '+(i+1)}))};delete r.u;
+  const old=g.id&&D.programs.find(p=>p.id===g.id)||{},r={...old,id:g.id||(twin?twin.id:g.nid),clientId:g.clientId,date:g.date,days:g.days.map((d,i)=>({...d,name:d.name.trim()||(g.len==='d'?'Workout':'Workout '+(i+1))}))};delete r.u;
+  if(g.len){r.len=g.len;r.end=endOf(g)}else{delete r.len;delete r.end}
+  const cal=g.cal?calDays(g):[];
   if(!(await put('programs',r)))return;
+  if(cal.length)await putMany('sessions',cal.map(date=>({id:uid(),clientId:g.clientId,date,time:g.time||'',status:'planned',ex:[],notes:''})));
   if(twin&&g.id)await del('programs',twin.id);
-  S.pday=null;dropProg();closeLayer('sheet');render();toast(r.date>today()?'Program ready. It starts on '+nice(r.date)+'.':'Program saved',3000);
+  S.pday=null;dropProg();closeLayer('sheet');render();toast((r.len==='d'?'Workout ready for '+(r.date===today()?'today':nice(r.date))+'.':r.date>today()?'Program ready. It starts on '+nice(r.date)+'.':'Program saved')+(cal.length?' '+cal.length+' session'+(cal.length>1?'s':'')+' in the calendar.':''),3500);
 }
 /* the exercise list adds to the workout being typed, or to a day of the program */
 const pickT=()=>PG?{ex:PG.days[PG.at].ex,clientId:PG.clientId}:draft;
@@ -2424,7 +2441,8 @@ document.addEventListener('click',async ev=>{
     case'ex-info':exInfo(b.dataset.n);break;
     case'ex-hist':exHist(b.dataset.n);break;
     case'prog-new':newProg();break;
-    case'prog-edit':{const p=D.programs.find(p=>p.id===id);if(p)openProg({id:p.id,clientId:p.clientId,date:p.date,days:p.days});break}
+    case'prog-day':openProg({id:null,nid:uid(),clientId:S.client,date:addDays(today(),1),len:'d',days:[{id:uid(),name:'',wd:[],ex:[]}]});break;
+    case'prog-edit':{const p=D.programs.find(p=>p.id===id);if(p)openProg({id:p.id,clientId:p.clientId,date:p.date,days:p.days,len:p.len||''});break}
     case'prog-start':startDay(id);break;
     case'pday':S.pday=id;render();break;
     case'pd-use':useDay(id);break;
@@ -2436,7 +2454,7 @@ document.addEventListener('click',async ev=>{
     case'g-rm':exOut(PG.days[+b.dataset.i].ex,+b.dataset.j);reProg();break;
     case'g-pick':PG.at=+b.dataset.i;openPick();break;
     case'g-tpl':PG.at=+b.dataset.i;tplSheet(true);break;
-    case'g-copy':{const g=PG,l=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).length).sort((a,b)=>a.name.localeCompare(b.name)),v=await choose('Copy the program of',l.map(x=>[x.id,x.name+' ('+(progAt(x.id,today())||progs(x.id).at(-1)).days.map(d=>d.name).join(', ')+')']));if(v&&PG===g){g.days=gDays((progAt(v,today())||progs(v).at(-1)).days);reProg()}break}
+    case'g-copy':{const g=PG,l=D.clients.filter(x=>x.id!==g.clientId&&progs(x.id).some(p=>p.len!=='d')).sort((a,b)=>a.name.localeCompare(b.name)),v=await choose('Copy the program of',l.map(x=>[x.id,x.name+' ('+mainProg(x.id).days.map(d=>d.name).join(', ')+')']));if(v&&PG===g){g.days=gDays(mainProg(v).days);reProg()}break}
     case'g-save':saveProg();break;
     case'g-del':{const g=PG;if(await ask('Delete this program? The workouts already done stay.')&&PG===g){await del('programs',g.id);dropProg();closeLayer('sheet');toast('Program deleted')}break}
     case't-unit':if(TS.u!==b.dataset.u){TS.u=b.dataset.u;TS.w=TS.pt='';TS.bar=TS.u==='lb'?'45':'20';render()}break;
@@ -2524,7 +2542,7 @@ document.addEventListener('input',e=>{
   else if(draft&&t.closest&&t.closest('#sheet')){syncDraft();keepDraft()}
   else if(t.id&&t.id.startsWith('t_')&&t.id.slice(2) in TS&&S.view==='tools'){TS[t.id.slice(2)]=t.value;vTools($('#main'))}
 });
-document.addEventListener('change',e=>{if(e.target.id==='bk-in'){choosing=false;const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.dataset.gf&&PG){const x=e.target.dataset,d=PG.days[+x.gi];(x.gx!=null?d.ex[+x.gx]:d)[x.gf]=e.target.value;keepProg()}else if(e.target.id==='g_date'&&PG){PG.date=e.target.value;keepProg();$('#g_later').innerHTML=later(PG)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='ph_f')choosePic(e.target.files[0]);else if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=e.target.value;photoSheet(1)}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
+document.addEventListener('change',e=>{if(e.target.id==='bk-in'){choosing=false;const f=e.target.files[0];e.target.value='';f&&restoreBackup(f)}else if(e.target.dataset.gf&&PG){const x=e.target.dataset,d=PG.days[+x.gi];(x.gx!=null?d.ex[+x.gx]:d)[x.gf]=e.target.value;keepProg()}else if(e.target.id==='g_len'&&PG){const v=e.target.value;if(v==='d'&&PG.days.length>1){e.target.value=PG.len||'';toast('One day has one workout. Remove the others first.',3500);return}PG.len=v;reProg()}else if(e.target.id==='g_cal'&&PG){PG.cal=e.target.checked;reProg()}else if(e.target.id==='g_time'&&PG){PG.time=e.target.value;keepProg()}else if(e.target.id==='g_date'&&PG){PG.date=e.target.value;keepProg();$('#g_later').innerHTML=later(PG);$('#sheet .gcal').innerHTML=calHtml(PG)}else if(e.target.id==='s_client'||e.target.id==='s_rep'||e.target.id==='s_date'&&draft&&draft.rep){syncDraft();rerenderSession()}else if(e.target.id==='pic_w')drawPic();else if(e.target.id==='ph_f')choosePic(e.target.files[0]);else if(e.target.dataset.cmp){cmp[e.target.dataset.cmp]=e.target.value;photoSheet(1)}else if(e.target.id==='t_bar'){TS.bar=e.target.value;vTools($('#main'))}else if(e.target.closest&&e.target.closest('#sheet')){syncDraft();keepDraft();showClash()}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.id==='cf')saveClient(f);else if(f.id==='wf')saveWeight(f);else if(f.id==='pf')savePw();else if(f.id==='xf')saveEx();else if(f.id==='mf')saveMeasure(f);else if(f.id==='phf')savePhoto();else if(f.id==='af')doAuth();else if(f.id==='tf')submitTpl()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){closeTop();return}
