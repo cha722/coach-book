@@ -1882,6 +1882,12 @@ function beep(){try{const a=actx;if(!a)return;for(let k=0;k<20;k++){if(k%5===4)c
 /* saved with the client, so the next workout starts with it */
 function setRest(x){syncDraft();const c=client(draft.clientId);if(c)put('clients',{...c,rest:x});else setConf('rest',x)}
 function startRest(sec,who=''){unlockAudio();rest.l=rest.l.filter(x=>x.who!==who);rest.l.push({who,end:Date.now()+sec*1000});rest.msg='';clearInterval(rest.iv);rest.iv=setInterval(tickRest,250);ringSet();tickRest()}
+/* a set or a whole exercise was just done: the rest starts by itself; after the last set of all there is nothing to rest for */
+function autoRest(e){
+  const who=crew.length?crewName(draft):'';
+  if(!draft.ex.some(x=>x.sets.some(s=>!s.ok)))restWho(who);
+  else if(restPref(draft.clientId)&&e.k!=='k')startRest(restPref(draft.clientId),who);
+}
 function restWho(who){rest.l=rest.l.filter(x=>x.who!==who);if(!rest.l.length&&!rest.msg)stopRest();else if(rest.l.length)ringSet()}
 /* each client can have their own rest time; without one, the last general choice, else 90 seconds */
 const restPref=cid=>{const c=cid&&client(cid),v=c&&c.rest!=null?c.rest:conf().rest??oldSet('rest');return v==null?90:+v};
@@ -2508,7 +2514,7 @@ document.addEventListener('click',async ev=>{
     case'copy-last':{syncDraft();const l=lastFull(draft);if(l){draft.pd=l.pd;draft.pn=l.pn;draft.ex=l.ex.map(e=>({...e,chk:1,sets:(e.sets||[]).map(s=>({...s}))}));rerenderSession();toast('Copied. Now check the weights and sets of each exercise.',3500)}break}
     case'tpl-list':tplSheet(false);break;
     case'tpl-pick':tplSheet(true);break;
-    case'chk-ex':{syncDraft();const e=draft.ex[+b.dataset.ei];e.chk=0;if(draft.live&&draft.status==='done')e.sets.forEach(s=>{if(filled(s))s.ok=1});rerenderSession();if(toCheck(draft).length)showCheck();break}
+    case'chk-ex':{syncDraft();const e=draft.ex[+b.dataset.ei];e.chk=0;if(draft.live&&draft.status==='done')e.sets.forEach(s=>{if(filled(s))s.ok=1});if(draft.live&&draft.status==='done')autoRest(e);rerenderSession();if(toCheck(draft).length)showCheck();break}
     case'add-u':{const e=allEx().find(e=>e.n===b.dataset.n);if(e){syncDraft();addExercise(e);rerenderSession()}break}
     case'quick-done':{syncDraft();draft.status='done';draft.live=false;const f=fixedDay(draft),x=!draft.ex.length&&(f?{day:f}:dayFor(draft.clientId,draft.date,draft.id));if(x){draft.pd=x.day.id;draft.pn=x.day.name}}saveSession();break;
     case'tpl-view':{const t=findTpl(id,b.dataset.name);t&&tplView(t);break}
@@ -2523,7 +2529,7 @@ document.addEventListener('click',async ev=>{
       if(st.ok)delete st.ok;else{st.ok=true;if(e.chk&&e.sets.every(s=>s.ok||!filled(s)))e.chk=0;const g=gids(draft.ex),i=+b.dataset.ei,nx=draft.ex.findIndex((x,j)=>j>i&&g[j]===g[i]&&x.sets.some(s=>!s.ok)),dr=e.sets[+b.dataset.si+1];
         if(dr&&dr.d&&!dr.ok){rerenderSession();toast('Now the drop set, no rest');break}
         if(nx>=0){rerenderSession();toast('Superset: now '+draft.ex[nx].n);$(`#sheet .exc[data-x="${nx}"]`).scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});break}
-        if(restPref(draft.clientId)&&e.k!=='k'&&draft.ex.some(x=>x.sets.some(s=>!s.ok)))startRest(restPref(draft.clientId),crew.length?crewName(draft):'')}
+        autoRest(e)}
       rerenderSession();break}
     /* a number just typed was read on the machine: it stays the same number. A number from last time is converted */
     case'ex-s':{syncDraft();const e=draft.ex[+b.dataset.ei],on=b.dataset.n==='1';if(exS(e)===on&&e.s!=null)break;e.s=on?1:0;
