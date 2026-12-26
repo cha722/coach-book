@@ -227,6 +227,7 @@ label.f textarea{min-height:90px;resize:vertical}
 .rstep{display:flex;align-items:center;gap:10px;width:100%}.rstep .btn{flex:1}.rstep b{min-width:84px;text-align:center;font:800 28px/1 var(--disp)}.timerbar .chk{width:100%}
 #held{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;z-index:9;display:flex;align-items:center;gap:12px;text-align:start;min-height:56px;padding:8px 8px 8px 16px;border:2px solid var(--brand);border-radius:18px;background:var(--deep);color:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6)}#held[hidden],body.auth #held,body.kb #held{display:none}#held span{flex:1;min-width:0}#held b{display:block;font:800 20px/1.1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#held i{font-style:normal;font-size:13px;opacity:.8}#held em{font-style:normal;font-weight:700;background:var(--brand);border-radius:12px;padding:10px 14px}
 body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer{bottom:calc(160px + env(safe-area-inset-bottom))}body.hasheld #sheet[hidden]~#pick[hidden]~#ask[hidden]~#timer:not([hidden])~#toast{bottom:calc(226px + env(safe-area-inset-bottom))}body.hasheld #toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+.vm{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:10px}
 .gcal{margin-top:12px}
 .ckl{max-height:46vh;overflow:auto;margin-bottom:10px}.ckl .add{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800}.ckl [aria-pressed=true]{border-color:var(--brand)}.ckl [aria-pressed=true] .add{background:var(--brand);border-color:var(--brand);color:#fff}.ckl [aria-pressed=true] .add::after{content:"✓"}
 .mu{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px;color:var(--mute)}
@@ -259,7 +260,7 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 .pk .add{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:20px;color:var(--brand)}
 .pk.on .add{background:var(--brand);color:#fff}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
-.srow[hidden]{display:none}#toast button{pointer-events:auto;border:0;background:var(--brand);color:#fff;font-weight:700;border-radius:9px;min-height:44px;padding:0 14px;margin-inline-start:12px}#toast[hidden]{display:none}
+.srow[hidden]{display:none}#toast.act:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:max-content;padding:8px 8px 8px 16px}#toast button{flex:none;pointer-events:auto;border:0;background:var(--brand);color:#fff;font-weight:700;border-radius:9px;min-height:44px;padding:0 14px;margin-inline-start:12px}#toast[hidden]{display:none}
 #timer{position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
 #timer[hidden]{display:none}
 .pickpic{position:relative;display:flex;align-items:center;justify-content:center;margin:0 0 12px;overflow:hidden}.pickpic input{position:absolute;inset:0;opacity:0;cursor:pointer}.pickpic:focus-within{outline:3px solid var(--brand);outline-offset:2px}
@@ -1266,13 +1267,16 @@ function render(){armBack();heldBar();
   op.forEach(k=>{const e=m.querySelector(`details[data-k="${k}"]`);if(e)e.open=true});
   drawCharts();
 }
+/* long lists of past sessions: 5 first, then 10 more each time */
+const FEW=5,shown=k=>FEW+(+S[k]||0);
+const viewMore=(k,n)=>n>FEW?`<div class="vm">${n>shown(k)?`<button type="button" class="btn" data-a="vm" data-k="${k}" data-n="10">View more (${n-shown(k)})</button>`:''}${+S[k]?`<button type="button" class="link" data-a="vm" data-k="${k}" data-n="0">Show fewer</button>`:''}</div>`:'';
 const moreBtn=(k,n,w)=>`<button class="link" data-a="more" data-k="${k}">${S[k]?'Show fewer':'Show all '+n+' '+w}</button>`;
 function sRow(s,showDate){
   const n=(s.ex||[]).length;
   const pd=planDay(s),pn=s.pn&&!isPlan(s)?s.pn:'';
   const sum=pd?pd.name+' · '+pd.ex.map(e=>e.n).slice(0,2).join(', ')+(pd.ex.length>2?' +'+(pd.ex.length-2):''):(pn?pn+(n||s.notes?' · ':''):'')+(n?(s.ex.map(e=>e.n).slice(0,3).join(', ')+(n>3?' +'+(n-3):'')):s.notes||(isPlan(s)?s.date<=today()?'Tap to write what you did':'Tap to open':pn?'':'No details'));
-  const st=!isPlan(s)?s.status:s.date<today()?'late':'plan';
-  return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate===1?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(showDate===2?nice(s.date)+(s.date.slice(0,4)===today().slice(0,4)?'':' '+s.date.slice(0,4)):cname(s.clientId))}</b><span>${esc(sum)}</span></span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':'Planned'}</span></button>`;
+  const st=!isPlan(s)?s.status:s.date<today()?'late':'plan',info=s.mv&&s.status==='missed'?'Moved to '+nice(s.mv):sum;
+  return `<button class="srow ${st}" data-a="open-s" data-id="${esc(s.id)}"><span class="t">${esc(s.time||'–')}${showDate===1?`<small>${esc(nice(s.date))}</small>`:''}</span><span class="w"><b>${esc(showDate===2?nice(s.date)+(s.date.slice(0,4)===today().slice(0,4)?'':' '+s.date.slice(0,4)):cname(s.clientId))}</b><span>${esc(info)}</span></span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':'Planned'}</span></button>`;
 }
 function vToday(){
   const t=today();
@@ -1423,7 +1427,10 @@ function vClient(){
     const base=x.max>0?Math.min(x.first,x.last)/x.max*100:0,top=x.max>0?Math.max(0,x.last-x.first)/x.max*100:0;
     return `<div class="xp"><div class="h"><button class="xn" data-a="ex-hist" data-n="${esc(x.n)}"><i class="gd" style="--gc:${GC[x.g]||'#7a8699'}"></i>${esc(x.n)}<span aria-hidden="true">›</span></button><span>${x.times} time${x.times>1?'s':''} · last ${esc(ago(x.lastD))}</span></div><div class="bar"><i class="base" style="width:${base.toFixed(1)}%"></i><i style="width:${top.toFixed(1)}%"></i></div><div class="v">${fmt(x.first)} → ${fmt(x.last)} ${esc(x.unit)}${gain>0?` <em>+${fmt(gain)} ${esc(x.unit)}${pc!=null?' ('+pc+'%)':''}</em>`:''}${x.max>x.last?' · best '+fmt(x.max)+' '+esc(x.unit):''}${x.times>1&&x.last===x.max&&x.last>x.first?' <span class="pr">Record</span>':''}${x.orm!=null?`<span class="orm">Est. max for 1 rep: ${fmt(x.orm)} ${x.unit}</span>`:''}</div></div>`}).join('')}${xp.length>5?moreBtn('moreX',xp.length,'exercises'):''}</div>`:'<p class="empty">Progress shows up here after the first logged workout.</p>');
   h+=measureCard(c)+photoCard(c);
-  h+=`<h2>Workout history</h2>`+(ss.length?`<div class="list">${ss.slice(0,S.moreH?9999:8).map(s=>sRow(s,2)).join('')}</div>${ss.length>8?moreBtn('moreH',ss.length,'sessions'):''}`:'<p class="empty">No workouts yet.</p>')+`<div style="margin-top:34px;text-align:center"><button class="btn danger" data-a="del-cp">Delete client</button></div>`;
+  /* what is coming and what was done are two lists: a month prepared in advance must not hide the past */
+  const fut=ss.filter(s=>isPlan(s)&&s.date>=today()).sort(byDate),pst=ss.filter(s=>!fut.includes(s));
+  if(fut.length)h+=`<h2>Planned <span class="n">${fut.length}</span></h2><div class="list">${fut.slice(0,shown('nF')).map(s=>sRow(s,2)).join('')}</div>${viewMore('nF',fut.length)}`;
+  h+=`<h2>Workout history</h2>`+(pst.length?`<div class="list">${pst.slice(0,shown('nH')).map(s=>sRow(s,2)).join('')}</div>${viewMore('nH',pst.length)}`:'<p class="empty">No workouts yet.</p>')+`<div style="margin-top:34px;text-align:center"><button class="btn danger" data-a="del-cp">Delete client</button></div>`;
   return h;
 }
 /* one block per workout, last 12 weeks */
@@ -1436,14 +1443,15 @@ function weeksCard(done,miss){
   return `<h2>Consistency</h2><div class="card"><div class="weeks" role="img" aria-label="Workouts per week, last 12 weeks: ${n.join(', ')}">${n.map(x=>`<div>${'<i></i>'.repeat(Math.min(x,7))}</div>`).join('')}</div>
   <div class="pct"><span>12 weeks ago</span><span>This week: <b>${n[11]}</b></span></div><p class="pct" style="margin:8px 0 0"><span>Average <b>${fmt(av)}</b> a week</span><span>${run>1?`<b>${run} weeks</b> in a row`:''}</span></p>${miss?`<p class="pct" style="margin:8px 0 0"><span>Missed <b>${miss}</b> session${miss>1?'s':''}</span></p>`:''}</div>`;
 }
-function exHist(n){
+let XH='';
+function exHist(n){XH=n;
   const c=client(S.client);if(!c)return;
   const l=D.sessions.filter(s=>s.clientId===c.id&&s.status==='done').sort(byDate).reverse().map(s=>({s,e:(s.ex||[]).find(e=>e.n===n)})).filter(x=>x.e);
   const best=bestFor(c.id,n,null,!!l[0]&&l[0].e.s===1);
   openLayer('sheet',`<div class="ph"><h2 id="sheetT">${esc(n)}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>
   <p class="sub" style="margin-top:0">${esc(c.name)} · ${l.length} time${l.length===1?'':'s'}${best!=null?' · best '+wf(best,lastUnit(c.id,n)):''}</p>
   ${l.length>1?`<div class="card" style="padding:6px 12px 10px;margin-bottom:10px"><svg class="wchart" data-c="${esc(c.id)}" data-x="${esc(n)}" role="img" aria-label="Best set over time"></svg></div>`:''}
-  <div class="card" style="padding:4px 14px">${l.map(({s,e})=>{const v=volume([e]).v;return`<button class="hrow" data-a="open-s" data-id="${esc(s.id)}"><span><b>${esc(nice(s.date))}</b><span>${esc(setsText(e)||'no numbers')}${v?' · '+Math.round(wv(v,uo(e))).toLocaleString()+' '+uo(e)+' total':''}</span>${e.note?`<span class="hn">${esc(e.note)}</span>`:''}</span><span aria-hidden="true">›</span></button>`}).join('')}</div>
+  <div class="card" style="padding:4px 14px">${l.slice(0,shown('nE')).map(({s,e})=>{const v=volume([e]).v;return`<button class="hrow" data-a="open-s" data-id="${esc(s.id)}"><span><b>${esc(nice(s.date))}</b><span>${esc(setsText(e)||'no numbers')}${v?' · '+Math.round(wv(v,uo(e))).toLocaleString()+' '+uo(e)+' total':''}</span>${e.note?`<span class="hn">${esc(e.note)}</span>`:''}</span><span aria-hidden="true">›</span></button>`}).join('')}</div>${viewMore('nE',l.length)}
   <div class="foot"><button class="btn main" data-a="close">Close</button></div>`);
   drawCharts();
 }
@@ -1686,7 +1694,7 @@ function vCal(){
   <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><i></i><b>${d.length}</b> done</span><span><i class="p"></i><b>${n(isPlan)}</b> planned</span><span><i class="m"></i><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
   <div class="chead" style="margin-top:22px;align-items:center"><h2 style="margin:0">${S.day===t?'Today, ':S.day===addDays(t,1)?'Tomorrow, ':''}${esc(nice(S.day))}</h2></div>
   <div class="row acts" style="margin-top:10px">${S.day<=t?`<button class="btn main big" data-a="log-day">Log a workout<small>what was done</small></button>`:''}${S.day>=t?`<button class="btn${S.day>t?' main':''} big" data-a="plan-day">Plan a session<small>${S.day>t?'on this day':'for later today'}</small></button>`:''}</div>
-  <div class="list" style="margin-top:10px">${list.length?list.map(s=>sRow(s)).join(''):'<p class="empty">Nothing on this day.</p>'}</div>
+  <div class="list" style="margin-top:10px">${list.length?(S.day<t?list.slice(0,shown('nD')):list).map(s=>sRow(s)).join(''):'<p class="empty">Nothing on this day.</p>'}</div>${S.day<t?viewMore('nD',list.length):''}
   ${S.day!==t||S.month!==t.slice(0,7)?'<button class="link" data-a="cal-today">Back to today</button>':''}`;
 }
 function vEx(m){
@@ -1865,7 +1873,7 @@ function choose(msg,opts){return new Promise(r=>{askResolve=r;openLayer('ask',`<
 let tt;
 /* undo: a function, shown as a button in the message */
 let toastDo=null;
-function toast(t,ms,undo){const e=$('#toast');e.textContent=t;toastDo=undo||null;if(undo)e.insertAdjacentHTML('beforeend','<button type="button" data-a="toast-undo">Undo</button>');e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,ms||2200)}
+function toast(t,ms,undo,lbl='Undo'){const e=$('#toast');e.textContent=t;toastDo=undo||null;e.classList.toggle('act',!!undo);if(undo)e.insertAdjacentHTML('beforeend','<button type="button" data-a="toast-undo">'+lbl+'</button>');e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,ms||2200)}
 /* ---------- rest timer ---------- */
 let rest={l:[],iv:null,msg:'',till:0}; /* l: who is resting and until when; who is empty with one client */
 let actx=null;
@@ -1982,7 +1990,9 @@ function dayFor(cid,date,exceptId){
   return{p,day:day||D1[0],why,done:now?D1[at(now.pd)]:null};
 }
 /* a planned session shows its program day only when that is certain */
-function planDay(s){if(!isPlan(s)||(s.ex||[]).length||s.date<today())return null;const x=dayFor(s.clientId,s.date,s.id);return x&&(x.why==='wd'||s.date===today())?x.day:null}
+/* fd: this session was moved, and keeps the workout of the program it had ({p: program, d: day}) */
+const fixedDay=s=>{const p=s.fd&&!(s.ex||[]).length&&D.programs.find(p=>p.id===s.fd.p),d=p&&p.days.find(d=>d.id===s.fd.d);return d||null};
+function planDay(s){if(!isPlan(s)||(s.ex||[]).length)return null;const f=fixedDay(s);if(f)return f;if(s.date<today())return null;const x=dayFor(s.clientId,s.date,s.id);return x&&(x.why==='wd'||s.date===today())?x.day:null}
 const target=e=>e.k==='k'?(e.rp?e.rp+' min':''):(e.ns?e.ns+' × ':'')+(e.rp||'')+(e.k==='t'&&e.rp?' s':'');
 /* the exercises of a program day, with the numbers from the last time each was done */
 function dayEx(day,cid,exceptId){
@@ -2111,7 +2121,7 @@ function figSide(t){
   const f=t&&t.dataset&&t.dataset.f&&t.dataset.ei!=null&&t.closest('.exc')?.querySelector('.fig');
   if(f)f.dataset.on=!f.classList.contains('two')?'b':t.dataset.f.endsWith('2')?'r':'l';
 }
-document.addEventListener('input',e=>{if(e.target.id==='ring_bg'){try{localStorage.setItem(LS+'-ring',e.target.checked?'1':'0')}catch(x){}ringSet();return}if(e.target.id==='ck_q'){const q=plain(e.target.value).trim();document.querySelectorAll('.ckl .srow').forEach(x=>x.hidden=!x.dataset.q.includes(q))}});
+document.addEventListener('input',e=>{if(e.target.id==='ring_bg'){try{localStorage.setItem(LS+'-ring',e.target.checked?'1':'0')}catch(x){}ringSet();return}if(/^mv_[dt]$/.test(e.target.id)){mvClash();return}if(e.target.id==='ck_q'){const q=plain(e.target.value).trim();document.querySelectorAll('.ckl .srow').forEach(x=>x.hidden=!x.dataset.q.includes(q))}});
 document.addEventListener('focusin',e=>figSide(e.target));document.addEventListener('focusout',()=>setTimeout(()=>figSide(document.activeElement),0));
 function blankSets(k,prev){
   if(prev&&prev.sets&&prev.sets.length)return prev.sets.map(s=>({...s}));
@@ -2177,8 +2187,8 @@ function sessionSheet(){
   ${fold?`<details class="who1"><summary><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}<span>Change</span></summary>`:''}
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${fold?'':care(c)}
   <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
-  ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">Done, no details</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button></div>`
-    :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn main big" data-a="start-s">Client came: write it</button>':''}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>`:''}
+  ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">Done, no details</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button><button type="button" class="btn" data-a="mv" data-id="${esc(d.id)}">Another day</button></div>`
+    :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn big" data-a="start-s">Client came: write it</button>':''}${d.mv?'':`<button type="button" class="btn main big wide" data-a="mv" data-id="${esc(d.id)}">Same session, another day</button>`}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>${d.mv?`<p class="sub">Moved to ${esc(nice(d.mv))}.</p>`:''}`:''}
   ${isNew&&isPlan(d)?`<details class="fold rep"${d.rep?' open':''}><summary>Repeat every week</summary><label class="f">Repeat<select id="s_rep"><option value="0">Just this once</option>${[4,8,12].map(n=>`<option value="${n}"${d.rep==n?' selected':''}>Every week for ${n} weeks</option>`).join('')}</select></label>${d.rep?`<div class="wd" role="group" aria-label="Days of the week">${[0,1,2,3,4,5,6].map(i=>`<button type="button" data-a="rday" data-d="${i}" aria-pressed="${repDays(d).includes(i)}">${esc(parse(addDays('2024-01-01',i)).toLocaleDateString(undefined,{weekday:'short'}))}</button>`).join('')}</div><p class="note1">${repDates(d).length} sessions, until ${esc(nice(repDates(d).at(-1)))}. Same time.</p>`:''}</details>`:''}
   ${!log?pday?`<div class="ready"><b>${esc(pday.name)}</b><span>${esc(pday.ex.map(e=>e.n).join(', '))}</span></div>`:(d.ex.length?`<p class="sub">Prepared: ${esc(d.ex.map(e=>e.n).join(', '))}</p>`:''):`<h2 style="font-size:18px;margin:6px 0 10px">${d.pn?esc(d.pn):'What we did'}${d.ex.length&&vol.sets?` <small class="vol">${vol.sets} set${vol.sets===1?'':'s'}${vol.v?' · '+Math.round(vol.v).toLocaleString()+' kg lifted':''}</small>`:''}</h2>
   ${live&&all.length?`<div class="bar lp" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${ticked}"><i style="width:${ticked/all.length*100}%"></i></div>${ticked?'':'<p class="note1">Tap a set number when it is done. The rest timer starts by itself.</p>'}`:''}
@@ -2209,7 +2219,7 @@ function startPlanned(synced,day){
 function beginWork(day){
   draft.status='done';draft.live=draft.date===today();
   /* the client's program knows what today is */
-  const pd=day||!draft.ex.length&&!draft.pd&&dayFor(draft.clientId,draft.date,draft.id)?.day;
+  const pd=day||!draft.ex.length&&!draft.pd&&fixedDay(draft)||!draft.ex.length&&!draft.pd&&dayFor(draft.clientId,draft.date,draft.id)?.day;
   if(pd)applyDay(pd);else draft.ex.forEach(e=>{if(!e.sets.some(filled)){const l=lastFor(draft.clientId,e.n,draft.id);e.sets=blankSets(e.k,l&&l.e);if(l)e.chk=1;if(!e.note&&l&&l.e.note)e.note=l.e.note}});
 }
 /* ---------- planning ---------- */
@@ -2226,6 +2236,35 @@ function clash(d){
   return l.length?'Less than an hour from '+[...new Set(l.slice(0,3).map(s=>cname(s.clientId)+' ('+(on.size>1?nice(s.date)+', ':'')+s.time+')'))].join(', ')+(l.length>3?' and '+(l.length-3)+' more':''):'';
 }
 function showClash(){const e=$('#s_clash');if(e&&draft){$('#s_use').innerHTML=useHtml(draft);e.textContent=clash(draft);e.hidden=!e.textContent}}
+/* ---------- the client did not come: the same session on another day ---------- */
+let MV=null;
+function moveSheet(id){
+  const s=D.sessions.find(x=>x.id===id);if(!s)return;
+  const past=s.date<=today(),x=!(s.ex||[]).length&&!fixedDay(s)?dayFor(s.clientId,s.date,s.id):null,sure=x&&(x.why==='wd'||s.date===today());
+  MV={id,date:addDays(past?today():s.date,1),time:s.time||'',past,fd:s.fd||(sure?{p:x.p.id,d:x.day.id}:null)};
+  const name=fixedDay({ex:[],fd:MV.fd})?.name,ex=(s.ex||[]).length;
+  openLayer('ask',`<h2>Another day for ${esc(first(cname(s.clientId)))}</h2><p class="sub">The same session${name&&!ex?' ('+esc(name)+')':ex?' ('+ex+' exercise'+(ex>1?'s':'')+')':''}, on the day you choose.${past&&s.status!=='missed'?' '+(s.date===today()?'Today':esc(nice(s.date)))+' is marked “did not come”.':''}</p>
+  <div class="chips">${[[1,'Tomorrow'],[2,nice(addDays(today(),2))],[3,nice(addDays(today(),3))],[7,'In a week']].map(([n,l])=>`<button type="button" data-a="mv-q" data-d="${addDays(today(),n)}" aria-pressed="${MV.date===addDays(today(),n)}">${esc(l)}</button>`).join('')}</div>
+  <div class="two"><label class="f">Date<input id="mv_d" type="date" min="${today()}" value="${esc(MV.date)}"></label><label class="f">Time<input id="mv_t" type="time" value="${esc(MV.time)}"></label></div><p class="clash" id="mv_c" hidden></p>
+  <div class="foot"><button type="button" class="btn" data-a="ask-close">Cancel</button><button type="button" class="btn main" data-a="mv-go">Put in the calendar</button></div>`);
+  mvClash();
+}
+function mvClash(){
+  const s=MV&&D.sessions.find(x=>x.id===MV.id),e=$('#mv_c');if(!s||!e)return;MV.date=$('#mv_d').value;MV.time=$('#mv_t').value;
+  e.textContent=MV.date?clash({id:MV.date===s.date?s.id:null,clientId:s.clientId,date:MV.date,time:MV.time,status:'planned',rep:0}):'';e.hidden=!e.textContent;
+  document.querySelectorAll('#ask [data-a=mv-q]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===MV.date));
+}
+async function moveGo(){
+  const m=MV,s=m&&D.sessions.find(x=>x.id===m.id);if(!s)return;mvClash();
+  if(!m.date){toast('Choose a day');return}if(m.date<today()){toast('Choose today or a later day');return}
+  if(draft&&draft.id===s.id)syncDraft();const notes=draft&&draft.id===s.id?(draft.notes||'').trim():s.notes||'',before=JSON.parse(JSON.stringify(s)),nw=uid();
+  const same={clientId:s.clientId,date:m.date,time:m.time,status:'planned',ex:JSON.parse(JSON.stringify(s.ex||[])),notes,...(m.fd?{fd:m.fd}:{})};
+  let ok;
+  if(m.past){const miss={...before,status:'missed',mv:m.date};delete miss.u;ok=await putMany('sessions',[{...same,id:nw},miss])}
+  else ok=await put('sessions',{...same,id:s.id}); /* it had not happened yet: it simply moves */
+  if(!ok)return;MV=null;closeLayer('ask');if(draft&&draft.id===s.id)closeLayer('sheet');
+  toast(first(cname(s.clientId))+': '+nice(m.date)+(m.time?' at '+m.time:''),6000,async()=>{delete before.u;if(await put('sessions',before)){if(m.past)await del('sessions',nw);toast('Put back as it was')}});
+}
 /* ---------- reminders ---------- */
 const remindDay=()=>[addDays(today(),1),today()].map(d=>({d,l:D.sessions.filter(s=>s.date===d&&isPlan(s)&&client(s.clientId)).sort(byDate)})).find(x=>x.l.length);
 function remindSheet(){
@@ -2308,6 +2347,7 @@ async function saveSession(){
   const ex=d.ex.filter(e=>!only||e.sets.some(s=>s.ok&&filled(s))).map(e=>{const o={n:e.n,g:e.g,k:e.k,sets:fixDrops(e.sets.filter(s=>filled(s)&&(!only||s.ok)).map(s=>({...s}))).map(s=>cleanSet(s,exS(e),e.k)).map(s=>{const o={};for(const k in s)o[k]=String(s[k]??'').trim();return o})};if(exU(e)==='lb'&&o.k!=='k'&&o.k!=='t')o.u='lb';if(exS(e))o.s=1;else if(e.s===0)o.s=0;const g=gi[d.ex.indexOf(e)];if(g===lastG)o.ss=1;lastG=g;const nt=String(e.note||'').trim();if(nt)o.note=nt;return o});
   const base={clientId:d.clientId,date:d.date,time:d.time||'',status:d.status,ex,notes:(d.notes||'').trim()};
   if(d.series)base.series=d.series;
+  if(d.fd&&d.status!=='done')base.fd=d.fd;if(d.mv&&d.status==='missed')base.mv=d.mv;
   if(d.pd&&d.status==='done'){base.pd=d.pd;base.pn=d.pn||''}
   const was=d.id&&D.sessions.find(s=>s.id===d.id);let more=[];
   if(was&&was.rem&&was.date===base.date&&(was.time||'')===base.time)base.rem=1;
@@ -2389,7 +2429,7 @@ document.addEventListener('click',async ev=>{
     case'go':S.view=b.dataset.v;render();scrollTo(0,0);break;
     case'close':closeSheet();break;
     case'new-c':clientForm();break;
-    case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.pday=null;S.moreX=S.moreH=false;render();scrollTo(0,0);break;
+    case'open-c':if(!$('#sheet').hidden)closeLayer('sheet');S.view='client';S.client=id;S.pday=null;S.moreX=false;S.nH=S.nF=0;render();scrollTo(0,0);break;
     case'edit-c':clientForm(client(S.client));break;
     case'toggle-off':S.showOff=!S.showOff;render();break;
     case'del-cp':case'del-c':{const c=client(a==='del-cp'?S.client:$('#cf').dataset.id);if(await askHold('Delete '+c.name+'?','All their workouts, programs, weights, measurements and photos go too.'+(mode==='fb'?' You can bring them back for 30 days.':' This cannot be undone.'))){if(a==='del-c')closeLayer('sheet');const mine=x=>x.clientId===c.id;await delMany([...D.sessions.filter(mine).map(x=>['sessions',x.id]),...D.weights.filter(mine).map(x=>['weights',x.id]),...D.measures.filter(mine).map(x=>['measures',x.id]),...D.photos.filter(mine).map(x=>['photos',x.id]),...D.programs.filter(mine).map(x=>['programs',x.id]),['clients',c.id]]);S.view='clients';render();toast(mode==='fb'?'Deleted. Find it on Today, under Recently deleted.':'Client deleted',4000)}break}
@@ -2403,7 +2443,7 @@ document.addEventListener('click',async ev=>{
     case'log-day':newSession({status:'done',date:S.day});break;
     case'use-plan':usePlan(id);break;
     case'open-s':{const ss=D.sessions.find(s=>s.id===id);if(!ss)break;if(!$('#sheet').hidden&&!draft)closeLayer('sheet');openS(ss);break}
-    case'st':if(b.dataset.s==='missed'&&draft.id){syncDraft();draft.status='missed';draft.live=false;saveSession();break}
+    case'st':if(b.dataset.s==='missed'&&draft.id){syncDraft();draft.status='missed';draft.live=false;const mid=draft.id;await saveSession();if($('#sheet').hidden&&D.sessions.some(s=>s.id===mid&&s.status==='missed'))toast('Marked as missed',7000,()=>moveSheet(mid),'Another day');break}
       draft.status=b.dataset.s;if(draft.status!=='done')draft.live=false;if(draft.status==='done'&&draft.date===today()&&!draft.id)draft.live=true;rerenderSession();break;
     case'add-drop':{syncDraft();const e=draft.ex[+b.dataset.ei],u=e.u=exU(e),st=u==='lb'?5:2.5,l=e.sets.at(-1);
       /* about 20% lighter; he can change it */
@@ -2426,7 +2466,7 @@ document.addEventListener('click',async ev=>{
     case'pk-new':exForm(S.pq.trim());break;
     case'save-s':saveSession();break;
     case'del-s':deleteSession();break;
-    case'day':S.day=b.dataset.d;if(S.day.slice(0,7)!==S.month)S.month=S.day.slice(0,7);render();break;
+    case'day':S.nD=0;S.day=b.dataset.d;if(S.day.slice(0,7)!==S.month)S.month=S.day.slice(0,7);render();break;
     case'mon':{const[y,m]=S.month.split('-').map(Number);const d=new Date(y,m-1+(+b.dataset.n),1);S.month=ymd(d).slice(0,7);S.day=S.month===today().slice(0,7)?today():ymd(d);render();break}
     case'cal-today':S.month=today().slice(0,7);S.day=today();render();break;
     case'eg':S.eg=b.dataset.g;vEx($('#main'));break;
@@ -2439,7 +2479,7 @@ document.addEventListener('click',async ev=>{
     case'csort':S.csort=b.dataset.k;setConf('sort',S.csort);vClients($('#main'));break;
     case'ek':S.ek=b.dataset.k;vEx($('#main'));break;
     case'ex-info':exInfo(b.dataset.n);break;
-    case'ex-hist':exHist(b.dataset.n);break;
+    case'ex-hist':S.nE=0;exHist(b.dataset.n);break;
     case'prog-new':newProg();break;
     case'prog-day':openProg({id:null,nid:uid(),clientId:S.client,date:addDays(today(),1),len:'d',days:[{id:uid(),name:'',wd:[],ex:[]}]});break;
     case'prog-edit':{const p=D.programs.find(p=>p.id===id);if(p)openProg({id:p.id,clientId:p.clientId,date:p.date,days:p.days,len:p.len||''});break}
@@ -2470,7 +2510,7 @@ document.addEventListener('click',async ev=>{
     case'tpl-pick':tplSheet(true);break;
     case'chk-ex':{syncDraft();const e=draft.ex[+b.dataset.ei];e.chk=0;if(draft.live&&draft.status==='done')e.sets.forEach(s=>{if(filled(s))s.ok=1});rerenderSession();if(toCheck(draft).length)showCheck();break}
     case'add-u':{const e=allEx().find(e=>e.n===b.dataset.n);if(e){syncDraft();addExercise(e);rerenderSession()}break}
-    case'quick-done':{syncDraft();draft.status='done';draft.live=false;const x=!draft.ex.length&&dayFor(draft.clientId,draft.date,draft.id);if(x){draft.pd=x.day.id;draft.pn=x.day.name}}saveSession();break;
+    case'quick-done':{syncDraft();draft.status='done';draft.live=false;const f=fixedDay(draft),x=!draft.ex.length&&(f?{day:f}:dayFor(draft.clientId,draft.date,draft.id));if(x){draft.pd=x.day.id;draft.pn=x.day.name}}saveSession();break;
     case'tpl-view':{const t=findTpl(id,b.dataset.name);t&&tplView(t);break}
     case'tpl-use':{const t=findTpl(id,b.dataset.name);if(t&&PG){const d=PG.days[PG.at];t.ex.forEach(e=>d.ex.some(x=>x.n===e.n)||d.ex.push(gEx(e)));if(!d.name.trim())d.name=t.name.replace(/ day$/,'');closeLayer('ask');reProg();toast(t.name+' added');break}if(t){const n=useTpl(t);closeLayer('ask');rerenderSession();toast(n?t.name+': '+n+' exercises added':'Already in this workout')}break}
     case'tpl-start':{const t=findTpl(id,b.dataset.name);if(t){closeLayer('ask');newSession({status:'done'});useTpl(t);rerenderSession()}break}
@@ -2495,6 +2535,7 @@ document.addEventListener('click',async ev=>{
     case'rday':{const i=+b.dataset.d;let l=repDays(draft).slice();l=l.includes(i)?l.filter(x=>x!==i):[...l,i];if(!l.length){toast('Keep at least one day');break}draft.days=l;rerenderSession();break}
     case'start-s':startPlanned();break;
     case'send-t':sendText(b.dataset.t);break;
+    case'vm':{const k=b.dataset.k;S[k]=+b.dataset.n?(+S[k]||0)+ +b.dataset.n:0;if(k==='nE'){const q=$('#sheet .panel'),y=q.scrollTop;exHist(XH);q.scrollTop=y}else render();break}
     case'more':S[b.dataset.k]=!S[b.dataset.k];render();break;
     case'pic-share':sharePic();break;
     case'pic-text':sendText(progressText(client(S.client)));break;
@@ -2503,6 +2544,9 @@ document.addEventListener('click',async ev=>{
     case'go-on':syncDraft();goOn(draft);rerenderSession();stayAwake();break;
     case'back-work':closeLayer('ask');backToWork();break;
     case'toast-undo':{const f=toastDo;toastDo=null;$('#toast').hidden=true;f&&f();break}
+    case'mv':moveSheet(id);break;
+    case'mv-q':$('#mv_d').value=b.dataset.d;mvClash();break;
+    case'mv-go':await moveGo();break;
     case'rest-stop':stopRest();break;
     case'auth-mode':authMode=authMode==='up'?'in':'up';vLogin($('#main'));break;
     case'auth-reset':resetPass();break;
