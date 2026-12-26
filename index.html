@@ -101,7 +101,7 @@ h2{font-size:26px;margin:28px 0 12px}
 .ccard p{display:none}
 .ccard .wl{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;gap:8px}
 .ccard .wl b{font-weight:700}
-.ccard.off{opacity:.6}
+.ccard.off{opacity:.6}.whn{flex:1;min-width:0;padding:8px 0;overflow-wrap:anywhere}.exc .h>div{min-width:0}.exc .mv{flex:none;white-space:nowrap}
 .back{display:inline-flex;align-items:center;gap:6px}
 .chead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-top:4px}
 .chead h1{font-size:44px}
@@ -410,7 +410,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .wide{width:100%;margin-top:10px}
 @media(max-width:479px){header.top small{display:none}.sync{margin-inline-start:auto}}
 .sync{white-space:nowrap;flex:none}.hrow .btn{white-space:nowrap;flex:none}
-@media(max-width:359px){.day .dots{gap:2px}.day .dots i{width:5px;height:5px}.hero .plate{opacity:.45}.phero .btn{margin-top:4px}.stat{padding:10px 8px}.stat b{font-size:30px}.stat span{font-size:12px}.set{gap:5px;grid-template-columns:34px minmax(0,1fr) minmax(0,1.2fr) 32px}.set.one{grid-template-columns:34px minmax(0,1fr) 32px}.set .rm{width:32px}.set input{padding:10px 32px 10px 9px}.set label i{inset-inline-end:7px;font-size:12px}.up{gap:9px;padding:12px 10px}.up .t{font-size:24px}}
+@media(max-width:359px){.ccard .h{flex-wrap:wrap}.ccard .h div{flex:1 1 60%}.ccard .h em{margin-inline-start:58px;margin-top:-6px}.foot{gap:7px}#sheet .foot .btn{padding-left:11px;padding-right:11px;font-size:15px}.day .dots{gap:2px}.day .dots i{width:5px;height:5px}.hero .plate{opacity:.45}.phero .btn{margin-top:4px}.stat{padding:10px 8px}.stat b{font-size:30px}.stat span{font-size:12px}.set{gap:5px;grid-template-columns:34px minmax(0,1fr) minmax(0,1.2fr) 32px}.set.one{grid-template-columns:34px minmax(0,1fr) 32px}.set .rm{width:32px}.set input{padding:10px 32px 10px 9px}.set label i{inset-inline-end:7px;font-size:12px}.up{gap:9px;padding:12px 10px}.up .t{font-size:24px}}
 .shot{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:16px;background:var(--soft);aspect-ratio:4/5}
 label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;font-size:15px}label.chk input{width:22px;height:22px;accent-color:var(--brand)}
 svg.wchart{touch-action:pan-y}
@@ -492,6 +492,8 @@ const PLATE=`<svg class="plate" viewBox="0 0 100 100" aria-hidden="true"><circle
 const COACH_NAME='Coach Ahmed'; /* shown in the app, in messages and on progress pictures */
 /* country code added to local phone numbers for WhatsApp (961 = Lebanon) */
 const CC='961';
+/* 961 70 … typed without its + is still a full number */
+const telNum=p=>{const t=String(p||'').replace(/[^\d+]/g,'');return t.startsWith(CC)&&t.length>9?'+'+t:t};
 const waNum=p=>{const t=String(p||'').trim(),d=t.replace(/\D/g,'');if(!d)return'';if(t.startsWith('+'))return d;if(d.startsWith('00'))return d.slice(2);return d.startsWith(CC)&&d.length>9?d:CC+d.replace(/^0+/,'')};
 const GOALS=['Lose weight','Build muscle','Get stronger','Get fitter','Tone up','Rehab / injury','Sport performance','Other'];
 
@@ -1969,7 +1971,7 @@ function tickRest(){
   /* one line per client, each with its own buttons */
   const many=crew.length>1||new Set([...rest.l,...rest.o].map(x=>x.id)).size>1||!draft,l=rest.l.slice().sort((a,b)=>a.end-b.end),
     txt=x=>{const n=Math.ceil((x.end-now)/1000);return(many&&x.name||'Rest')+' '+Math.floor(n/60)+':'+pad(n%60)},
-    k=rest.o.map(x=>'o'+x.id).join()+'|'+l.map(x=>x.id).join()+many;
+    k=rest.o.map(x=>'o'+x.id).join()+'|'+l.map(x=>'l'+x.id).join()+many; /* the timer of Tools has no client, so its id is empty */
   if(el.dataset.k!==k){el.dataset.k=k; /* the buttons are only made again when the lines change, so a tap is never lost */
     el.innerHTML=(rest.o.length?`<div class="rr over"><b>${rest.o[0].id==='try'?'Ringtone':many&&rest.o.some(x=>x.name)?esc(rest.o.map(x=>x.name).filter(Boolean).join(', '))+': go!':'Rest over – go!'}</b><button class="stp" data-a="ring-stop">Stop</button></div>`:'')+
       l.map(x=>`<div class="rr"><b></b><button data-a="rest-add" data-w="${esc(x.id)}" aria-label="Add 30 seconds${x.name?' for '+esc(x.name):''}">+30s</button><button data-a="rest-stop" data-w="${esc(x.id)}" aria-label="Stop the rest${x.name?' of '+esc(x.name):''}">×</button></div>`).join('')}
@@ -2240,7 +2242,7 @@ function sessionSheet(){
   }).join('');
   openLayer('sheet',`<div class="ph">${crew.length>1?`<h2 id="sheetT" class="vh">Workout of ${esc(cname(d.clientId))}</h2>${crewTabs()}`:`<h2 id="sheetT">${isPlan(d)?(isNew?'Plan a session':'Planned session'):d.status==='missed'?'Missed session':isNew&&!fold?'Log a workout':'Workout'}</h2>${live&&d.clientId&&D.clients.length>1?'<button type="button" class="btn small addc" data-a="crew-add">+ Client</button>':''}`}<button class="x" data-a="close" aria-label="Close">×</button></div>
   ${isNew&&!fold?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. After the session, open it there to write what you did.':'Write down what the client did.'}</p>`:''}
-  ${fold?`<details class="who1"><summary><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}<span>Change</span></summary>`:''}
+  ${fold?`<details class="who1"><summary><div class="whn"><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}</div><span>Change</span></summary>`:''}
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${fold?'':care(c)}
   <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
   ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">Done, no details</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button><button type="button" class="btn" data-a="mv" data-id="${esc(d.id)}">Another day</button></div>`
@@ -2333,7 +2335,7 @@ function remindSheet(){
 const sendBtn=(c,t,label)=>waNum(c.phone)?`<a class="btn wide" href="https://wa.me/${esc(waNum(c.phone))}?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${esc(label)}</a>`:`<button type="button" class="btn wide" data-a="send-t" data-t="${esc(t)}">${esc(label)}</button>`;
 /* plain links, so it works on every phone and computer. WhatsApp has no link that starts a call: it opens the chat, where the call button is */
 function callSheet(){
-  const c=client(S.client),tel=String(c.phone||'').replace(/[^\d+]/g,'');if(!tel)return;
+  const c=client(S.client),tel=telNum(c.phone);if(!tel)return;
   openLayer('ask',`<div class="ph"><h2>Call ${esc(first(c.name))}</h2><button class="x" data-a="ask-close" aria-label="Close">×</button></div>
   <div class="calls"><a class="btn main big wide" data-a="ask-close" href="tel:${esc(tel)}">Phone<small>${esc(c.phone)}</small></a>
   <a class="btn big wide wa" data-a="ask-close" href="https://wa.me/${esc(waNum(c.phone))}" target="_blank" rel="noopener">WhatsApp<small>opens the chat: tap the phone icon at the top</small></a>
