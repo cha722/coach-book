@@ -24,6 +24,10 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Programs: each client's workouts (Push, Pull, Legs…) with weekdays, exercises, sets and reps. The workout of the day is ready on the client's page with the last numbers; the next program can be prepared in advance; each exercise shows better, same or less than last time
 - Machines in kilos or pounds: each exercise has its own kg / lb switch, remembered for next time. Weights are always saved in kg (`u:'lb'` on the exercise only changes how it is shown)
 - One arm or one leg at a time: any exercise can be written for each side (left and right), with a small moving figure. Bulgarian split squat, one-arm row and the like open that way by themselves
+- Train 2 or 3 clients at the same time: one tab per client in the workout window, a rest countdown for each, and exercises added for one or for all
+- Supersets and drop sets, in workouts, programs and templates
+- Rest time per client (−15s / +15s), with a ringtone at the end that also plays when the phone is locked or another app is open
+- Pause: open workouts wait in a bar and go on later, without saving or losing them. A saved workout can also be continued
 - Planning asks only for client, date and time; logging offers "Same as last time" and the client's usual exercises in one tap, or "Done, no details"
 - Numbers brought over from an earlier workout must be confirmed exercise by exercise before the workout can be saved
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one
