@@ -31,7 +31,8 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Prepare in advance: a program for one day, a week, a month or longer, with its sessions put in the calendar in one go
 - Client did not come: the same session goes to another day in two taps
 - Long lists of past sessions show 5 first, then View more
-- Planning asks for client, date and time, and optionally the workout to do (last workout, exercises, template or program day) with sets, reps and weight; on the day the planned numbers are there to check; logging offers "Same as last time" and the client's usual exercises in one tap, or "Done, no details"
+- "Same as…": choose between the client's last 4 workouts, each with its name (Legs, Upper, Push…), date, muscles, exercises and weights
+- Planning asks for client, date and time, and optionally the workout to do (last workout, exercises, template or program day) with sets, reps and weight; on the day the planned numbers are there to check; logging offers "Same as…" and the client's usual exercises in one tap, or "Done, no details"
 - Numbers brought over from an earlier workout must be confirmed exercise by exercise before the workout can be saved
 - Planning a session and logging a workout are separate; logging for a client with a session planned that day completes that session instead of adding a second one
 - Changing one session of a repeated plan can change all the following ones; warning when two clients are less than an hour apart
