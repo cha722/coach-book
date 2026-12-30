@@ -262,6 +262,9 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 .pk .add{flex:none;width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:20px;color:var(--brand)}
 .pk.on .add{background:var(--brand);color:#fff}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
+.tls{margin-top:14px}.tl{display:grid;grid-template-columns:52px 8px minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:start;border:0;background:none;color:var(--ink);padding:0;margin:0 0 14px}.tl .tt{display:flex;flex-direction:column;justify-content:space-between;text-align:end;font-size:16px;line-height:1.2;padding:3px 0;font-variant-numeric:tabular-nums}.tl .tt b{font-weight:600}.tl .tt span{color:var(--mute)}.tl .tb{border-radius:8px;background:oklch(.66 .17 var(--h))}.tl .tw{min-width:0;padding:2px 0}.tl .tw b{display:block;font-weight:700;font-size:17px;line-height:1.25;text-transform:uppercase;overflow-wrap:anywhere}.tl .tw span{display:block;font-size:15px;line-height:1.35}.tl .tw span+span{color:var(--mute);font-size:14px}.tl .pill{align-self:start;margin-top:3px}.tl:active{opacity:.6}
+.tl.missed .tb{background:var(--line)}.tl.missed .tw b{text-decoration:line-through;color:var(--mute)}.tl.on .tt b{color:var(--brand-t);font-weight:800}.tl.free{min-height:52px;color:var(--mute)}.tl.free .tb{background:var(--line)}.tl.free .tw b{font-style:italic;font-weight:600;text-transform:none}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:22px}.dnav h2{margin:0;text-align:center}
 .srow[hidden]{display:none}#toast.act:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:max-content;padding:8px 8px 8px 16px}#toast button{flex:none;pointer-events:auto;border:0;background:var(--brand);color:#fff;font-weight:700;border-radius:9px;min-height:44px;padding:0 14px;margin-inline-start:12px}#toast[hidden]{display:none}
 #timer{flex-direction:column;align-items:stretch!important;position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
 #timer .rr{display:flex;align-items:center;gap:6px}#timer .rr b{flex:1}#timer.two{border-radius:28px}#timer.two .rr.over{background:var(--brand);margin:-6px -6px 0 -18px;padding:6px 6px 6px 18px;border-radius:24px 24px 0 0}#timer .stp{background:#fff;color:#111216;padding:0 20px;min-width:84px;height:44px;font-size:17px}
@@ -1682,6 +1685,22 @@ async function sharePic(){
   try{if(navigator.canShare&&navigator.canShare({files:[pic]})){await navigator.share({files:[pic]});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(pic);a.download=pic.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Picture saved');
 }
+/* ---------- the day as a timetable ----------
+   mins: how long a session lasts. Sessions without it count as one hour */
+const lasts=s=>+s.mins||60,hm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60),toMin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+const minsName=m=>m<60?m+' min':m%60?Math.floor(m/60)+' h '+pad(m%60):m/60+(m===60?' hour':' hours');
+function dayTable(list,day){
+  const t=today(),n=new Date(),now=day===t?n.getHours()*60+n.getMinutes():-1,plan=day>=t;let end=-1,h='';
+  /* free time can be tapped, to plan a session there */
+  const free=(a,b)=>{if(!plan)return'';if(a<now)a=Math.ceil(now/15)*15;if((b??1440)-a<30||a>=1380)return'';return`<button type="button" class="tl free" data-a="plan-at" data-t="${hm(a)}" aria-label="Free from ${hm(a)}${b?' to '+hm(b):''}. Plan a session"><span class="tt"><b>${hm(a)}</b>${b?`<span>${hm(b)}</span>`:''}</span><i class="tb"></i><span class="tw"><b>Free</b><span>${b?minsName(b-a)+' · ':''}tap to plan</span></span></button>`};
+  list.forEach(s=>{
+    const a=s.time?toMin(s.time):null,z=a==null?null:a+lasts(s),pd=planDay(s),ex=pd?pd.ex:s.ex||[],nm=pd?pd.name:ex.length?kindOf(s):s.pn||'';
+    if(a!=null){if(end>=0&&a>end)h+=free(end,a);if(s.status!=='missed')end=Math.max(end,z)}
+    const st=!isPlan(s)?s.status:day<t?'late':'plan',ln=s.mv&&s.status==='missed'?'Moved to '+nice(s.mv):ex.length?ex.slice(0,3).map(e=>e.n).join(', ')+(ex.length>3?' +'+(ex.length-3):''):(s.notes||'').trim();
+    h+=`<button type="button" class="tl ${st}${a!=null&&now>=a&&now<z?' on':''}" data-a="open-s" data-id="${esc(s.id)}" style="--h:${hue(cname(s.clientId))};min-height:${Math.max(76,Math.min(170,Math.round(lasts(s)*1.4)))}px"><span class="tt"><b>${esc(s.time||'–')}</b>${z!=null?`<span>${hm(z)}</span>`:''}</span><i class="tb"></i><span class="tw"><b>${esc(cname(s.clientId))}</b>${nm?`<span>${esc(nm)}</span>`:`<span>${isPlan(s)?'No workout chosen yet':ln?'':'No details'}</span>`}${ln?`<span>${esc(ln)}</span>`:''}</span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':a!=null&&now>=a&&now<z?'Now':'Planned'}</span></button>`;
+  });
+  return`<div class="tls">${h}${end>=0?free(end):''}</div>`;
+}
 function vCal(){
   const[y,mo]=S.month.split('-').map(Number);
   const first=new Date(y,mo-1,1),t=today();
@@ -1698,9 +1717,9 @@ function vCal(){
   const list=(cnt[S.day]||[]).sort(byDate);
   return `<div class="calw"><div class="calh"><button class="x" data-a="mon" data-n="-1" aria-label="Previous month">‹</button><h1>${esc(first.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</h1><button class="x" data-a="mon" data-n="1" aria-label="Next month">›</button></div>
   <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><i></i><b>${d.length}</b> done</span><span><i class="p"></i><b>${n(isPlan)}</b> planned</span><span><i class="m"></i><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
-  <div class="chead" style="margin-top:22px;align-items:center"><h2 style="margin:0">${S.day===t?'Today, ':S.day===addDays(t,1)?'Tomorrow, ':''}${esc(nice(S.day))}</h2></div>
+  <div class="dnav"><button class="x" data-a="day" data-d="${addDays(S.day,-1)}" aria-label="Day before">‹</button><h2>${S.day===t?'Today, ':S.day===addDays(t,1)?'Tomorrow, ':''}${esc(nice(S.day))}</h2><button class="x" data-a="day" data-d="${addDays(S.day,1)}" aria-label="Day after">›</button></div>
   <div class="row acts" style="margin-top:10px">${S.day<=t?`<button class="btn main big" data-a="log-day">Log a workout<small>what was done</small></button>`:''}${S.day>=t?`<button class="btn${S.day>t?' main':''} big" data-a="plan-day">Plan a session<small>${S.day>t?'on this day':'for later today'}</small></button>`:''}</div>
-  <div class="list" style="margin-top:10px">${list.length?(S.day<t?list.slice(0,shown('nD')):list).map(s=>sRow(s)).join(''):'<p class="empty">Nothing on this day.</p>'}</div>${S.day<t?viewMore('nD',list.length):''}
+  ${list.length?dayTable(S.day<t?list.slice(0,shown('nD')):list,S.day):'<p class="empty">Nothing on this day.</p>'}${S.day<t?viewMore('nD',list.length):''}
   ${S.day!==t||S.month!==t.slice(0,7)?'<button class="link" data-a="cal-today">Back to today</button>':''}`;
 }
 function vEx(m){
@@ -2237,7 +2256,7 @@ function blankSets(k,prev){
 function newSession(o){
   const ids=D.clients.filter(c=>!c.off);
   if(!ids.length&&!o.clientId){clientForm();toast('Add your first client, then come back here.',4000);return}
-  openSession({id:null,nid:uid(),clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
+  openSession({id:null,nid:uid(),clientId:o.clientId||(ids.length===1?ids[0].id:''),date:o.date||today(),time:o.time||((o.status||'done')==='done'&&(o.date||today())===today()?pad(new Date().getHours())+':'+pad(new Date().getMinutes()):''),status:o.status||'done',...(o.status==='planned'?{mins:+conf().mins||60}:{}),live:(o.status||'done')==='done'&&(o.date||today())===today(),ex:o.ex||[],notes:'',rep:0});
 }
 /* a workout already saved can go on: what was done is ticked, new sets get their check and the rest timer */
 const openS=x=>held.some(h=>h.d.id===x.id)?paused(x.clientId):openSession(x);
@@ -2290,7 +2309,7 @@ function sessionSheet(){
   ${isNew&&!fold?`<p class="sub" style="margin-top:0">${isPlan(d)?'It goes in the calendar. You can choose the workout now, or on the day.':'Write down what the client did.'}</p>`:''}
   ${fold?`<details class="who1"><summary><div class="whn"><b>${esc(c?c.name:'No client')}</b> · ${d.date===today()?'Today':esc(nice(d.date))}${d.time?' · '+esc(d.time):''}</div><span>Change</span></summary>`:''}
   <label class="f">Client<select id="s_client"><option value="">Choose a client…</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===d.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>${fold?'':care(c)}
-  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div><p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
+  <div class="two"><label class="f">Date<input id="s_date" type="date" value="${esc(d.date)}"></label><label class="f">Time<input id="s_time" type="time" value="${esc(d.time||'')}"></label></div>${isPlan(d)?`<label class="f">How long<select id="s_mins">${[...new Set([30,45,60,75,90,120,lasts(d)])].sort((a,b)=>a-b).map(m=>`<option value="${m}"${m===lasts(d)?' selected':''}>${minsName(m)}</option>`).join('')}</select></label>`:''}<p class="clash" id="s_clash"${clash(d)?'':' hidden'}>${esc(clash(d))}</p><div id="s_use">${useHtml(d)}</div>${fold?'</details>'+care(c):''}
   ${isNew?'':isPlan(d)?`<div class="row acts">${d.date<=addDays(today(),1)?`<button type="button" class="btn main big wide" data-a="start-s">${d.date<=today()?'Write what we did':'Do it now'}</button>`:''}${d.date<=today()?'<button type="button" class="btn" data-a="quick-done">'+(d.ex.some(e=>e.sets.some(filled))?'Done as planned':'Done, no details')+'</button>':''}<button type="button" class="btn" data-a="st" data-s="missed">${d.date>today()?'Client cancelled':'Did not come'}</button><button type="button" class="btn" data-a="mv" data-id="${esc(d.id)}">Another day</button></div>`
     :d.status==='missed'?`<div class="row acts">${d.date<=today()?'<button type="button" class="btn big" data-a="start-s">Client came: write it</button>':''}${d.mv?'':`<button type="button" class="btn main big wide" data-a="mv" data-id="${esc(d.id)}">Same session, another day</button>`}<button type="button" class="btn big" data-a="st" data-s="planned">Back to planned</button></div>${d.mv?`<p class="sub">Moved to ${esc(nice(d.mv))}.</p>`:''}`:''}
   ${isPlan(d)?planHtml(d,pday):''}
@@ -2312,7 +2331,7 @@ function sessionSheet(){
 const plannedFor=d=>!d.id&&d.status==='done'&&d.clientId&&!d.apart?D.sessions.filter(s=>s.clientId===d.clientId&&s.date===d.date&&isPlan(s)).sort(byDate):[];
 const useHtml=d=>plannedFor(d).slice(0,3).map(s=>`<div class="useplan"><b>${esc(first(cname(s.clientId)))} has a session planned ${s.date===today()?'today':'that day'}${s.time?' at '+esc(s.time):''}</b><button type="button" class="btn main small" data-a="use-plan" data-id="${esc(s.id)}">Open it</button></div>`).join('');
 /* the workout being typed takes the place of the planned session, so there is never one of each */
-function joinPlan(s){draft.id=s.id;if(s.series)draft.series=s.series;if(s.time)draft.time=s.time;if(!(draft.notes||'').trim())draft.notes=s.notes||''}
+function joinPlan(s){draft.id=s.id;if(s.series)draft.series=s.series;if(s.time)draft.time=s.time;if(s.mins)draft.mins=s.mins;if(!(draft.notes||'').trim())draft.notes=s.notes||''}
 function usePlan(id){
   const s=D.sessions.find(x=>x.id===id);if(!s||!draft)return;syncDraft();joinPlan(s);
   if(!draft.ex.length)draft.ex=JSON.parse(JSON.stringify(s.ex||[]));startPlanned(1);
@@ -2396,7 +2415,7 @@ async function moveGo(){
   const m=MV,s=m&&D.sessions.find(x=>x.id===m.id);if(!s)return;mvClash();
   if(!m.date){toast('Choose a day');return}if(m.date<today()){toast('Choose today or a later day');return}
   if(draft&&draft.id===s.id)syncDraft();const notes=draft&&draft.id===s.id?(draft.notes||'').trim():s.notes||'',before=JSON.parse(JSON.stringify(s)),nw=uid();
-  const same={clientId:s.clientId,date:m.date,time:m.time,status:'planned',ex:JSON.parse(JSON.stringify(s.ex||[])),notes,...(m.fd?{fd:m.fd}:{})};
+  const same={clientId:s.clientId,date:m.date,time:m.time,status:'planned',ex:JSON.parse(JSON.stringify(s.ex||[])),notes,...(s.mins?{mins:s.mins}:{}),...(m.fd?{fd:m.fd}:{})};
   let ok;
   if(m.past){const miss={...before,status:'missed',mv:m.date};delete miss.u;ok=await putMany('sessions',[{...same,id:nw},miss])}
   else ok=await put('sessions',{...same,id:s.id}); /* it had not happened yet: it simply moves */
@@ -2442,6 +2461,7 @@ function syncDraft(){
     if(draft.ex.length&&JSON.stringify(draft.ex)===pdSnap)draft.ex=[];delete draft.pd;delete draft.pn}
   if(g('s_date')!=null)draft.date=g('s_date');
   if(g('s_time')!=null)draft.time=g('s_time');
+  if(g('s_mins')!=null&&+g('s_mins')!==lasts(draft))draft.mins=+g('s_mins');
   if(g('s_notes')!=null)draft.notes=g('s_notes');
   if(g('s_rep')!=null)draft.rep=+g('s_rep');
 }
@@ -2492,15 +2512,15 @@ async function saveSession(){
   const gi=gids(d.ex);let lastG=-1;
   const ex=d.ex.filter(e=>!only||e.sets.some(s=>s.ok&&filled(s))).map(e=>{const o={n:e.n,g:e.g,k:e.k,sets:fixDrops(e.sets.filter(s=>filled(s)&&(!only||s.ok)).map(s=>({...s}))).map(s=>cleanSet(s,exS(e),e.k)).map(s=>{const o={};for(const k in s)o[k]=String(s[k]??'').trim();return o})};if(exU(e)==='lb'&&o.k!=='k'&&o.k!=='t')o.u='lb';if(exS(e))o.s=1;else if(e.s===0)o.s=0;const g=gi[d.ex.indexOf(e)];if(g===lastG)o.ss=1;lastG=g;const nt=String(e.note||'').trim();if(nt)o.note=nt;return o});
   const base={clientId:d.clientId,date:d.date,time:d.time||'',status:d.status,ex,notes:(d.notes||'').trim()};
-  if(d.series)base.series=d.series;
+  if(d.series)base.series=d.series;if(d.mins)base.mins=d.mins;
   if(d.fd&&d.status!=='done')base.fd=d.fd;if(d.mv&&d.status==='missed')base.mv=d.mv;
   if(d.pd&&d.status==='done'){base.pd=d.pd;base.pn=d.pn||''}else if(d.pn&&d.status==='done')base.pn=d.pn
   const was=d.id&&D.sessions.find(s=>s.id===d.id);let more=[];
   if(was&&was.rem&&was.date===base.date&&(was.time||'')===base.time)base.rem=1;
-  if(was&&d.series&&isPlan(d)&&isPlan(was)&&(was.date!==base.date||(was.time||'')!==base.time||JSON.stringify(flat(was.ex||[]))!==JSON.stringify(flat(ex)))){
+  if(was&&d.series&&isPlan(d)&&isPlan(was)&&(was.date!==base.date||(was.time||'')!==base.time||lasts(was)!==lasts(base)||JSON.stringify(flat(was.ex||[]))!==JSON.stringify(flat(ex)))){
     const wd=parse(was.date).toLocaleDateString(undefined,{weekday:'long'}),l=D.sessions.filter(s=>s.series===d.series&&isPlan(s)&&s.date>was.date&&dow(s.date)===dow(was.date));
     if(l.length){const a=await choose('Change which sessions?',[['one','Only this one'],['all',`This and the next ${l.length} (${wd})`]]);if(!a||draft!==d)return;
-      if(a==='all'){const by=Math.round((parse(base.date)-parse(was.date))/864e5);more=l.map(s=>{const o={...s,date:addDays(s.date,by),time:base.time,ex};delete o.rem;delete o.u;return o})}}
+      if(a==='all'){const by=Math.round((parse(base.date)-parse(was.date))/864e5);more=l.map(s=>{const o={...s,date:addDays(s.date,by),time:base.time,ex,...(base.mins?{mins:base.mins}:{})};delete o.rem;delete o.u;return o})}}
   }
   const isNew=!d.id,n=isNew&&isPlan(d)?(d.rep||0):0;
   if(n>1)base.series=uid();
@@ -2510,7 +2530,7 @@ async function saveSession(){
   /* what to go back to if it was a mistake */
   const back=d.status==='done'?JSON.parse(JSON.stringify({...d,id:rec.id,rep:0,ex:d.ex.map(e=>({...e,u:exU(e),...(exS(e)?{s:1}:{})}))})):null,before=was?JSON.parse(JSON.stringify(was)):null;
   const ok=n>1?await putMany('sessions',dates.map(date=>({...base,id:uid(),date}))):more.length?await putMany('sessions',[rec,...more]):await put('sessions',rec);
-  if(ok)lastDoneX=back;
+  if(ok)lastDoneX=back;if(ok&&isNew&&isPlan(d)&&d.mins&&d.mins!==(+conf().mins||60))setConf('mins',d.mins); /* the next one starts with the same length */
   if(ok&&live&&tk){leaveWork(d);doneSheet(rec,prs);return}
   if(ok){leaveWork(d);if(prs.length)toast('New record'+(prs.length>1?'s':'')+'! '+prs.join(', '),4500);else toast(n>1?dates.length+' sessions added':more.length?more.length+1+' sessions changed':d.status==='done'?'Workout saved':d.status==='missed'?'Marked as missed':isNew?'In the calendar':'Session saved',back?6000:0,!back?null:before&&before.status!=='done'?async()=>{if(await put('sessions',before))toast('Put back as it was')}:before?async()=>{if(await put('sessions',before))toast('Put back as it was')}:backToWork)}
 }
@@ -2584,6 +2604,7 @@ document.addEventListener('click',async ev=>{
     case'log':newSession({status:'done'});break;
     case'plan':newSession({status:'planned',date:today()});break;
     case'log-c':if(paused(S.client))break;newSession({clientId:S.client,status:'done'});break;
+    case'plan-at':newSession({status:'planned',date:S.day,time:b.dataset.t});break;
     case'plan-day':newSession({status:'planned',date:S.day});break;
     case'log-day':newSession({status:'done',date:S.day});break;
     case'use-plan':usePlan(id);break;

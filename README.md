@@ -50,6 +50,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Shows how each exercise improved over time, for example Leg press 60 → 90 kg
 - Share a progress report with the client (WhatsApp or any app)
 - Today screen: sessions, planned sessions not marked done, clients not seen in 2 weeks, backup reminder
+- The chosen day is a timetable: start and end time, a color for each client, the workout, and free time that can be tapped to plan
 - Calendar with planned and done sessions, weekly repeats, and deleting a whole repeat series
 - Tools: rest timer, max-for-one-rep calculator, barbell plate calculator, BMI
 
