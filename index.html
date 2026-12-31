@@ -265,6 +265,7 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 #toast{pointer-events:none;position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:40;max-width:90vw}
 .tls{margin-top:14px}.tl{display:grid;grid-template-columns:52px 8px minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:start;border:0;background:none;color:var(--ink);padding:0;margin:0 0 14px}.tl .tt{display:flex;flex-direction:column;justify-content:space-between;text-align:end;font-size:16px;line-height:1.2;padding:3px 0;font-variant-numeric:tabular-nums}.tl .tt b{font-weight:600}.tl .tt span{color:var(--mute)}.tl .tb{border-radius:8px;background:oklch(.66 .17 var(--h))}.tl .tw{min-width:0;padding:2px 0}.tl .tw b{display:block;font-weight:700;font-size:17px;line-height:1.25;text-transform:uppercase;overflow-wrap:anywhere}.tl .tw span{display:block;font-size:15px;line-height:1.35}.tl .tw span+span{color:var(--mute);font-size:14px}.tl .pill{align-self:start;margin-top:3px}.tl:active{opacity:.6}
 .tl.missed .tb{background:var(--line)}.tl.missed .tw b{text-decoration:line-through;color:var(--mute)}.tl.on .tt b{color:var(--brand-t);font-weight:800}.tl.free{min-height:52px;color:var(--mute)}.tl.free .tb{background:var(--line)}.tl.free .tw b{font-style:italic;font-weight:600;text-transform:none}
+.hrs{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px 84px}.hrs button{min-height:44px;min-width:60px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.hrs button:active{background:var(--soft)}
 .dnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:22px}.dnav h2{margin:0;text-align:center}
 .srow[hidden]{display:none}#toast.act:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:max-content;padding:8px 8px 8px 16px}#toast button{flex:none;pointer-events:auto;border:0;background:var(--brand);color:#fff;font-weight:700;border-radius:9px;min-height:44px;padding:0 14px;margin-inline-start:12px}#toast[hidden]{display:none}
 #timer{flex-direction:column;align-items:stretch!important;position:fixed;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:6px;background:var(--deep);color:#fff;border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);border:2px solid var(--brand)}
@@ -1689,19 +1690,23 @@ async function sharePic(){
 }
 /* ---------- the day as a timetable ----------
    mins: how long a session lasts. Sessions without it count as one hour */
+const OPENS=7*60,SHUTS=22*60; /* the coach works from 07:00 to 22:00 */
 const lasts=s=>+s.mins||60,hm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60),toMin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
 const minsName=m=>m<60?m+' min':m%60?Math.floor(m/60)+' h '+pad(m%60):m/60+(m===60?' hour':' hours');
 function dayTable(list,day){
-  const t=today(),n=new Date(),now=day===t?n.getHours()*60+n.getMinutes():-1,plan=day>=t;let end=-1,h='';
+  const t=today(),n=new Date(),now=day===t?n.getHours()*60+n.getMinutes():-1,plan=day>=t;let end=OPENS,h='';
   /* free time can be tapped, to plan a session there */
-  const free=(a,b)=>{if(!plan)return'';if(a<now)a=Math.ceil(now/15)*15;if((b??1440)-a<30||a>=1380)return'';return`<button type="button" class="tl free" data-a="plan-at" data-t="${hm(a)}" aria-label="Free from ${hm(a)}${b?' to '+hm(b):''}. Plan a session"><span class="tt"><b>${hm(a)}</b>${b?`<span>${hm(b)}</span>`:''}</span><i class="tb"></i><span class="tw"><b>Free</b><span>${b?minsName(b-a)+' · ':''}tap to plan</span></span></button>`};
+  const free=(a,b)=>{
+    b=Math.min(b,SHUTS);if(!plan)return'';if(a<now)a=Math.ceil(now/15)*15;if(b-a<30)return'';
+    const hrs=[];for(let m=Math.floor(a/60)*60+60;m<=b-60;m+=60)hrs.push(m);
+    return`<button type="button" class="tl free" data-a="plan-at" data-t="${hm(a)}" aria-label="Free from ${hm(a)} to ${hm(b)}. Plan a session"><span class="tt"><b>${hm(a)}</b><span>${hm(b)}</span></span><i class="tb"></i><span class="tw"><b>Free</b><span>${minsName(b-a)} · tap to plan</span></span></button>${hrs.length?`<div class="hrs">${hrs.map(m=>`<button type="button" data-a="plan-at" data-t="${hm(m)}" aria-label="Plan at ${hm(m)}">${hm(m)}</button>`).join('')}</div>`:''}`};
   list.forEach(s=>{
     const a=s.time?toMin(s.time):null,z=a==null?null:a+lasts(s),pd=planDay(s),ex=pd?pd.ex:s.ex||[],nm=pd?pd.name:ex.length?kindOf(s):s.pn||'';
-    if(a!=null){if(end>=0&&a>end)h+=free(end,a);if(s.status!=='missed')end=Math.max(end,z)}
+    if(a!=null){if(a>end)h+=free(end,a);if(s.status!=='missed')end=Math.max(end,z)}
     const st=!isPlan(s)?s.status:day<t?'late':'plan',ln=s.mv&&s.status==='missed'?'Moved to '+nice(s.mv):ex.length?ex.slice(0,3).map(e=>e.n).join(', ')+(ex.length>3?' +'+(ex.length-3):''):(s.notes||'').trim();
     h+=`<button type="button" class="tl ${st}${a!=null&&now>=a&&now<z?' on':''}" data-a="open-s" data-id="${esc(s.id)}" style="--h:${hue(cname(s.clientId))};min-height:${Math.max(76,Math.min(170,Math.round(lasts(s)*1.4)))}px"><span class="tt"><b>${esc(s.time||'–')}</b>${z!=null?`<span>${hm(z)}</span>`:''}</span><i class="tb"></i><span class="tw"><b>${esc(cname(s.clientId))}</b>${nm?`<span>${esc(nm)}</span>`:`<span>${isPlan(s)?'No workout chosen yet':ln?'':'No details'}</span>`}${ln?`<span>${esc(ln)}</span>`:''}</span><span class="pill ${st==='late'?'plan':st}">${st==='done'?'Done':st==='missed'?'Missed':st==='late'?'Not done':a!=null&&now>=a&&now<z?'Now':'Planned'}</span></button>`;
   });
-  return`<div class="tls">${h}${end>=0?free(end):''}</div>`;
+  return`<div class="tls">${h}${free(end,SHUTS)}</div>`;
 }
 function vCal(){
   const[y,mo]=S.month.split('-').map(Number);
@@ -1721,7 +1726,7 @@ function vCal(){
   <div class="grid7">${dn.map(x=>`<span class="dn">${esc(x)}</span>`).join('')}${cells}</div>${(()=>{const l=D.sessions.filter(s=>s.date.slice(0,7)===S.month),n=k=>l.filter(k).length,d=l.filter(s=>s.status==='done');return l.length?`<p class="mon"><span><i></i><b>${d.length}</b> done</span><span><i class="p"></i><b>${n(isPlan)}</b> planned</span><span><i class="m"></i><b>${n(s=>s.status==='missed')}</b> missed</span><span><b>${new Set(d.map(s=>s.clientId)).size}</b> clients trained</span></p>`:''})()}</div>
   <div class="dnav"><button class="x" data-a="day" data-d="${addDays(S.day,-1)}" aria-label="Day before">‹</button><h2>${S.day===t?'Today, ':S.day===addDays(t,1)?'Tomorrow, ':''}${esc(nice(S.day))}</h2><button class="x" data-a="day" data-d="${addDays(S.day,1)}" aria-label="Day after">›</button></div>
   <div class="row acts" style="margin-top:10px">${S.day<=t?`<button class="btn main big" data-a="log-day">Log a workout<small>what was done</small></button>`:''}${S.day>=t?`<button class="btn${S.day>t?' main':''} big" data-a="plan-day">Plan a session<small>${S.day>t?'on this day':'for later today'}</small></button>`:''}</div>
-  ${list.length?dayTable(S.day<t?list.slice(0,shown('nD')):list,S.day):'<p class="empty">Nothing on this day.</p>'}${S.day<t?viewMore('nD',list.length):''}
+  ${list.length||S.day>=t?dayTable(S.day<t?list.slice(0,shown('nD')):list,S.day):'<p class="empty">Nothing on this day.</p>'}${S.day<t?viewMore('nD',list.length):''}
   ${S.day!==t||S.month!==t.slice(0,7)?'<button class="link" data-a="cal-today">Back to today</button>':''}`;
 }
 function vEx(m){

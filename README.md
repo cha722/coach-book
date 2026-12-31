@@ -51,7 +51,7 @@ A private workout book for a personal trainer. It runs in the browser, on a phon
 - Share a progress report with the client (WhatsApp or any app)
 - Today screen: sessions, planned sessions not marked done, clients not seen in 2 weeks, backup reminder
 - When a new version is online, the app opens it by itself; in the middle of something it shows an Update now button instead
-- The chosen day is a timetable: start and end time, a color for each client, the workout, and free time that can be tapped to plan
+- The chosen day is a timetable: start and end time, a color for each client, the workout, and free time from 07:00 to 22:00 that can be tapped to plan
 - Calendar with planned and done sessions, weekly repeats, and deleting a whole repeat series
 - Tools: rest timer, max-for-one-rep calculator, barbell plate calculator, BMI
 
