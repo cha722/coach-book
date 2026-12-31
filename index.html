@@ -85,6 +85,7 @@ h2{font-size:26px;margin:28px 0 12px}
 .bar i.base{background:light-dark(#c9c6bf,#4a4c55);border-radius:99px 0 0 99px}
 .bar i.base+i{border-radius:0 99px 99px 0}
 </style>
+<button type="button" id="upd" data-a="update" hidden><span><b>A new version is ready</b><small>Everything you saved stays</small></span><i>Update now</i></button>
 <main id="main"><p class="empty">Loading…</p></main>
 
 <style>
@@ -283,6 +284,7 @@ body.hasheld{padding-bottom:calc(172px + env(safe-area-inset-bottom))}body.hashe
 #timer button{border:0;background:rgba(255,255,255,.12);color:#fff;min-width:44px;height:40px;border-radius:99px;font-weight:700}
 #timer.over:not(.two){background:var(--brand)}
 .sub{color:var(--mute);font-size:14px;margin:-6px 0 10px}
+#upd{display:flex;align-items:center;justify-content:space-between;gap:12px;width:calc(100% - 32px);max-width:688px;margin:12px auto 0;text-align:start;background:#111216;color:#fff;border:1px solid var(--brand);border-radius:16px;padding:10px 10px 10px 16px;min-height:60px}#upd[hidden]{display:none}#upd b{display:block;font-weight:700}#upd small{display:block;color:#b9bcc6;font-size:13px}#upd i{flex:none;font-style:normal;font-weight:700;background:var(--brand);border-radius:11px;padding:12px 14px}
 .nudge{display:block;width:100%;text-align:start;margin-top:12px;background:var(--panel);border:1px solid var(--warn);border-radius:16px;padding:12px 14px;min-height:56px}
 .nudge b{display:block;color:var(--warn)}.nudge span{font-size:14px;color:var(--mute)}
 .card.due{border-color:var(--warn)}
@@ -2263,13 +2265,29 @@ const openS=x=>held.some(h=>h.d.id===x.id)?paused(x.clientId):openSession(x);
 function goOn(d){d.live=true;const a=d.ex.flatMap(e=>e.sets||[]);if(!a.some(s=>s.ok))a.forEach(s=>{if(filled(s))s.ok=1})}
 function openSession(s,restored){draft=JSON.parse(JSON.stringify(s));if(draft.rep==null)draft.rep=0;if(draft.id&&draft.status==='done'&&draft.date===today())goOn(draft);draftOrig=restored?'':JSON.stringify(draft);draftBack=restored?JSON.stringify(draft):'';sessionSheet();stayAwake()}
 /* keep the screen on while a workout is being logged */
-let wake=null,newPage=false; /* newPage: an update was downloaded; it is used the next time the app starts fresh */
+let wake=null,newPage=false,lookedAt=Date.now(); /* newPage: an update was downloaded; Update now, or the next start, uses it */
+/* just opened and nothing touched yet: the new version opens by itself. In the middle of something: only the button.
+   One automatic start a minute at most, so it can never go round and round */
+let touched=false;['pointerdown','keydown','input'].forEach(n=>addEventListener(n,()=>touched=true,true));
+function newReady(){
+  newPage=true;let last=0;try{last=+sessionStorage.getItem('cb-upd')||0}catch(e){last=Date.now()}
+  if(!touched&&!draft&&!openTop()&&!rest.iv&&!choosing&&!bulkN&&Date.now()-last>6e4)updateNow();else $('#upd').hidden=false;
+}
+function updateNow(){fastSave();try{sessionStorage.setItem('cb-upd',Date.now())}catch(e){}setTimeout(()=>location.reload(),300)}
+try{if(Date.now()-sessionStorage.getItem('cb-upd')<15e3)setTimeout(()=>toast('Updated to the newest version'),1500)}catch(e){}
+/* an app left open does not load its page again, so look for a new version now and then */
+async function checkNew(){
+  if(newPage||!navigator.onLine||!navigator.serviceWorker||!navigator.serviceWorker.controller||Date.now()-lookedAt<6e4)return;lookedAt=Date.now();
+  try{const key=location.origin+location.pathname,old=await caches.match(key);if(!old)return;const r=await fetch(key,{cache:'no-cache'});if(!r.ok||r.redirected)return;
+    const now=await r.clone().text();if(now===await old.text()||!now.includes("'coachbook-v1'")||!/<\/html>\s*$/.test(now))return;
+    const c=(await caches.keys()).find(k=>k.startsWith('coach-'));if(!c)return;await(await caches.open(c)).put(key,r);newReady()}catch(e){}
+}
 async function stayAwake(){if(draft&&draft.live)ringReady();try{if(draft&&draft.live&&!wake&&navigator.wakeLock&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null);if(!draft)wake.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{stayAwake();if(document.visibilityState==='visible'&&rest.l.some(x=>x.end>Date.now())&&!ringOn())ringSet(); /* a phone call may have stopped the sound */
   if(document.visibilityState==='hidden'){fastSave();away=Date.now();if(draft){syncDraft();draftOnline(1)}}else{
   /* back after a while with nothing open: start fresh, with the newest version */
-  const gone=away?Date.now()-away:0;away=0;if(mode==='fb'&&fbUser&&!openTop()&&!rest.iv&&!choosing&&!bulkN&&(newPage&&gone>6e4||gone>144e5)){location.reload();return}
-  newDay()}});
+  const gone=away?Date.now()-away:0;away=0;if(gone>6e4)touched=false;if(mode==='fb'&&fbUser&&!openTop()&&!rest.iv&&!choosing&&!bulkN&&(newPage&&gone>6e4||gone>144e5)){location.reload();return}
+  newDay();checkNew()}});
 let away=0,choosing=false; /* choosing: the phone's file window is open */
 $('#bk-in').addEventListener('cancel',()=>choosing=false);
 /* one tap to add: what this client does most, or for a new client what is done most in the gym */
@@ -2604,6 +2622,7 @@ document.addEventListener('click',async ev=>{
     case'log':newSession({status:'done'});break;
     case'plan':newSession({status:'planned',date:today()});break;
     case'log-c':if(paused(S.client))break;newSession({clientId:S.client,status:'done'});break;
+    case'update':if(bulkN){toast('Wait until the backup is restored');break}b.disabled=true;b.lastElementChild.textContent='Updating…';updateNow();break;
     case'plan-at':newSession({status:'planned',date:S.day,time:b.dataset.t});break;
     case'plan-day':newSession({status:'planned',date:S.day});break;
     case'log-day':newSession({status:'done',date:S.day});break;
@@ -2775,7 +2794,8 @@ document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName==='INPUT'&
 /* sw.js keeps a copy of the app on the phone, so it opens without internet */
 if('serviceWorker'in navigator&&!window.claude&&FIREBASE.apiKey&&/^http/.test(location.protocol)){
   navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Offline opening not available',e));
-  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='new-page')newPage=true});
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='new-page')newReady()});
+  setInterval(()=>{if(document.visibilityState==='visible')checkNew()},6e5);
 }
 function afterLoad(){
   if(pendingDraft){openSession(pendingDraft);pendingDraft=null;return}
